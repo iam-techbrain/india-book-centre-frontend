@@ -16,11 +16,14 @@ import {
   History,
   ArrowLeft,
   Search,
-  Users
+  Users,
+  Wallet,
+  UserCheck
 } from 'lucide-react';
-import { schoolsAPI, mastersAPI, studentsAPI, reportsAPI, bundlesAPI } from '../../services/api';
+import { schoolsAPI, mastersAPI, studentsAPI, reportsAPI, bundlesAPI, authAPI } from '../../services/api';
 import BundlesManager from '../bundles/BundlesManager';
 import SchoolWiseBooksReport from '../reports/SchoolWiseBooksReport';
+import SchoolAccountPanel from './SchoolAccountPanel';
 
 // Manage School workspace: Schools overview, School Bundles, School-Wise Report & Bundle Logs
 export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
@@ -53,6 +56,14 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
   const boardTypesList = mastersData?.board_types || [];
   const curriculumsList = mastersData?.curriculums || [];
 
+  const { data: staffUsers = [] } = useQuery({
+    queryKey: ['staff-users'],
+    queryFn: async () => {
+      const res = await authAPI.getUsers();
+      return res.data || [];
+    }
+  });
+
   // Add / Edit School Modal State
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingSchool, setEditingSchool] = useState(null);
@@ -62,6 +73,7 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
     address: '',
     board_type: 'CBSE',
     curriculum: 'NCERT',
+    bundle_employee_id: '',
     status: 'ACTIVE'
   });
 
@@ -74,6 +86,7 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
       address: '',
       board_type: boardTypesList[0]?.name || 'CBSE',
       curriculum: curriculumsList[0]?.name || 'NCERT',
+      bundle_employee_id: '',
       status: 'ACTIVE'
     });
     setIsAddOpen(true);
@@ -88,6 +101,7 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
       address: school.address || '',
       board_type: school.board_type || (boardTypesList[0]?.name || 'CBSE'),
       curriculum: school.curriculum || (curriculumsList[0]?.name || 'NCERT'),
+      bundle_employee_id: school.bundle_employee_id ? String(school.bundle_employee_id) : '',
       status: school.status || 'ACTIVE'
     });
     setIsAddOpen(true);
@@ -148,6 +162,11 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
   const handleOpenBundleLogs = (schoolId = 'ALL') => {
     setFocusedSchoolId(schoolId ? String(schoolId) : 'ALL');
     setActiveTab('logs');
+  };
+
+  const handleOpenSchoolAccount = (schoolId = 'ALL') => {
+    setFocusedSchoolId(schoolId ? String(schoolId) : 'ALL');
+    setActiveTab('account');
   };
 
   const focusedSchoolObj = schools.find((s) => String(s.id) === String(focusedSchoolId)) || null;
@@ -359,6 +378,14 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
             </button>
 
             <button
+              onClick={() => handleOpenSchoolAccount('ALL')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold shadow-sm transition"
+            >
+              <Wallet className="w-3.5 h-3.5 text-emerald-600" />
+              <span>School Accounts</span>
+            </button>
+
+            <button
               onClick={handleOpenAddModal}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-sm transition active:scale-95"
             >
@@ -391,7 +418,9 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
                     ? 'Book Bundles & Kits'
                     : activeTab === 'report'
                       ? 'School Wise Report'
-                      : 'Bundle Logs'}
+                      : activeTab === 'account'
+                        ? 'School Account & Books Report'
+                        : 'Bundle Logs'}
                 </h1>
               </div>
               <p className="text-xs text-slate-500">
@@ -486,6 +515,10 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
           initialTab="logs"
           embedded
         />
+      )}
+
+      {activeTab === 'account' && (
+        <SchoolAccountPanel initialSchoolFilter={focusedSchoolId} />
       )}
 
       {activeTab === 'schools' && (
@@ -624,12 +657,18 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
                       </div>
                     </div>
 
-                    {/* School Card Direct Connections: Bundles, School Report, Bundle Logs */}
-                    <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/80">
+                    {/* School Card Direct Connections: Bundles, Account, School Report, Bundle Logs */}
+                    {school.bundle_employee_name && (
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700 bg-indigo-50/70 px-2.5 py-1 rounded-lg border border-indigo-100">
+                        <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                        <span>Bundle Employee: {school.bundle_employee_name}</span>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200/80">
                       <button
                         type="button"
                         onClick={() => handleOpenSchoolBundles(school.id)}
-                        className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs transition"
+                        className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-2xs transition"
                       >
                         <Package className="w-3.5 h-3.5" />
                         <span>Bundles ({bundleCount})</span>
@@ -637,20 +676,29 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
 
                       <button
                         type="button"
+                        onClick={() => handleOpenSchoolAccount(school.id)}
+                        className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold transition"
+                      >
+                        <Wallet className="w-3.5 h-3.5" />
+                        <span>Account</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => handleOpenSchoolReport(school.id)}
-                        className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition"
+                        className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition"
                       >
                         <BarChart3 className="w-3.5 h-3.5" />
-                        <span>School Report</span>
+                        <span>Report</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleOpenBundleLogs(school.id)}
-                        className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-bold transition"
+                        className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[11px] font-bold transition"
                       >
                         <History className="w-3.5 h-3.5" />
-                        <span>Bundle Logs</span>
+                        <span>Logs</span>
                       </button>
                     </div>
 
@@ -797,6 +845,22 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
                     <option value="INACTIVE">INACTIVE</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Bundle Employee (Account &amp; Bundle Handler)</label>
+                <select
+                  value={formData.bundle_employee_id}
+                  onChange={(e) => setFormData({ ...formData, bundle_employee_id: e.target.value })}
+                  className="w-full px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 outline-none font-semibold text-indigo-900"
+                >
+                  <option value="">-- Select Bundle Employee (Optional) --</option>
+                  {staffUsers.map((u) => (
+                    <option key={u.id} value={String(u.id)}>
+                      {u.name} ({u.role || 'staff'})
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="flex justify-end gap-2 pt-3">

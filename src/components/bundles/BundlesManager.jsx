@@ -637,18 +637,18 @@ export default function BundlesManager({
                       </div>
                     </div>
 
-                    {/* Bundle Counters */}
+                    {/* Bundle Quantity Counters */}
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="p-2 rounded-lg bg-slate-50 border border-slate-100">
-                        <div className="text-[10px] font-semibold text-slate-500">Prepared</div>
+                        <div className="text-[10px] font-semibold text-slate-500">Total Qty</div>
                         <div className="text-sm font-extrabold text-slate-900">{b.prepared_qty}</div>
                       </div>
                       <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-100">
-                        <div className="text-[10px] font-semibold text-emerald-700">Ready Left</div>
+                        <div className="text-[10px] font-semibold text-emerald-700">Available Qty</div>
                         <div className="text-sm font-extrabold text-emerald-700">{b.remaining_qty}</div>
                       </div>
                       <div className="p-2 rounded-lg bg-purple-50 border border-purple-100">
-                        <div className="text-[10px] font-semibold text-purple-700">Issued</div>
+                        <div className="text-[10px] font-semibold text-purple-700">Issued Qty</div>
                         <div className="text-sm font-extrabold text-purple-700">{b.issued_qty}</div>
                       </div>
                     </div>

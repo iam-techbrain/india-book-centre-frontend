@@ -113,6 +113,8 @@ export const studentsAPI = {
 export const reportsAPI = {
   getSchoolBooks: (params) => api.get('/reports/school-books', { params }),
   getBundleStudents: (params) => api.get('/reports/bundle-students', { params }),
+  getStudentWise: (params) => api.get('/reports/student-wise', { params }),
+  getSchoolSales: (params) => api.get('/reports/school-sales', { params }),
   getStockLogs: (params) => api.get('/reports/stock-logs', { params })
 };
 
@@ -132,6 +134,13 @@ export const bundlesAPI = {
   applyToStudent: (id, data) => api.post(`/bundles/${id}/apply-to-student`, data),
   applyToClass: (id, data) => api.post(`/bundles/${id}/apply-to-class`, data),
   delete: (id) => api.delete(`/bundles/${id}`)
+};
+
+export const schoolAccountsAPI = {
+  getSummary: (params) => api.get('/school-accounts/summary', { params }),
+  getTransactions: (params) => api.get('/school-accounts/transactions', { params }),
+  createTransaction: (data) => api.post('/school-accounts/transactions', data),
+  deleteTransaction: (id) => api.delete(`/school-accounts/transactions/${id}`)
 };
 
 export default api;

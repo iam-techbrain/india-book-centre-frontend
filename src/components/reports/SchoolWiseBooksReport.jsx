@@ -13,9 +13,14 @@ import {
   Clock,
   Boxes,
   Plus,
-  History
+  History,
+  GraduationCap,
+  Calendar,
+  Receipt,
+  Search
 } from 'lucide-react';
 import { reportsAPI, schoolsAPI, mastersAPI } from '../../services/api';
+import StudentBillModal from '../students/StudentBillModal';
 
 // Reusable School-Wise Books Report displaying Total, Remaining, Sold and Due books per school
 export default function SchoolWiseBooksReport({
@@ -30,6 +35,14 @@ export default function SchoolWiseBooksReport({
   const [classFilter, setClassFilter] = useState('');
   const [bundleFilter, setBundleFilter] = useState('ALL');
   const [expandedSchools, setExpandedSchools] = useState({});
+
+  // Filters for Student-Wise & School-Wise Sale Reports
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState('ALL');
+  const [paymentModeFilter, setPaymentModeFilter] = useState('ALL');
+  const [studentSearch, setStudentSearch] = useState('');
+  const [billStudent, setBillStudent] = useState(null);
 
   useEffect(() => {
     setSchoolFilter(initialSchoolFilter || 'ALL');
@@ -100,6 +113,142 @@ export default function SchoolWiseBooksReport({
   });
 
   const bundleReports = bundleReportData?.bundles || [];
+
+  // Query Student-Wise Report
+  const {
+    data: studentWiseData,
+    isLoading: studentWiseLoading,
+    refetch: refetchStudentWise
+  } = useQuery({
+    queryKey: ['student-wise-report', schoolFilter, classFilter, paymentStatusFilter, paymentModeFilter, startDate, endDate, studentSearch],
+    queryFn: async () => {
+      const params = {};
+      if (schoolFilter && schoolFilter !== 'ALL' && schoolFilter !== 'GLOBAL') params.school_id = schoolFilter;
+      if (classFilter) params.class_id = classFilter;
+      if (paymentStatusFilter && paymentStatusFilter !== 'ALL') params.payment_status = paymentStatusFilter;
+      if (paymentModeFilter && paymentModeFilter !== 'ALL') params.payment_mode = paymentModeFilter;
+      if (startDate) params.start_date = startDate;
+      if (endDate) params.end_date = endDate;
+      if (studentSearch.trim()) params.search = studentSearch.trim();
+      const res = await reportsAPI.getStudentWise(params);
+      return res.data || { summary: {}, students: [] };
+    },
+    enabled: reportTab === 'student-wise'
+  });
+
+  const studentWiseSummary = studentWiseData?.summary || {
+    total_students: 0,
+    total_gross: 0,
+    total_concession: 0,
+    total_net_payable: 0,
+    total_paid: 0,
+    total_due: 0,
+    paid_count: 0,
+    partial_count: 0,
+    unpaid_count: 0,
+    payment_mode_totals: {}
+  };
+  const studentWiseRows = studentWiseData?.students || [];
+
+  // Query School-Wise Sale Report (Class-Wise & Date-Wise)
+  const {
+    data: schoolSalesData,
+    isLoading: schoolSalesLoading,
+    refetch: refetchSchoolSales
+  } = useQuery({
+    queryKey: ['school-sales-report', schoolFilter, classFilter, startDate, endDate],
+    queryFn: async () => {
+      const params = {};
+      if (schoolFilter && schoolFilter !== 'ALL' && schoolFilter !== 'GLOBAL') params.school_id = schoolFilter;
+      if (classFilter) params.class_id = classFilter;
+      if (startDate) params.start_date = startDate;
+      if (endDate) params.end_date = endDate;
+      const res = await reportsAPI.getSchoolSales(params);
+      return res.data || { summary: {}, schools: [], rows: [] };
+    },
+    enabled: reportTab === 'school-sales'
+  });
+
+  const schoolSalesSummary = schoolSalesData?.summary || {
+    total_schools: 0,
+    total_classes: 0,
+    total_students: 0,
+    total_items_sold: 0,
+    total_gross: 0,
+    total_concession: 0,
+    total_net_sale: 0,
+    total_paid: 0,
+    total_due: 0,
+    payment_mode_totals: {}
+  };
+  const schoolSalesRows = schoolSalesData?.rows || [];
+
+  const handleExportStudentWiseCsv = () => {
+    const headers = [
+      'Entry Date', 'Student ID', 'Student Name', 'Father Name', 'School', 'Class', 'Section',
+      'Issued Items', 'Pending Items', 'Not Taken', 'Gross (INR)', 'Concession (INR)',
+      'Net Payable (INR)', 'Paid (INR)', 'Due (INR)', 'Payment Mode', 'Transaction No', 'Payment Status'
+    ];
+    const rows = studentWiseRows.map((s) => [
+      s.entry_date || '',
+      `"${(s.student_id || '').replace(/"/g, '""')}"`,
+      `"${(s.student_name || '').replace(/"/g, '""')}"`,
+      `"${(s.father_name || '').replace(/"/g, '""')}"`,
+      `"${(s.school_name || '').replace(/"/g, '""')}"`,
+      `"${s.class_grade || ''}"`,
+      `"${s.section || 'A'}"`,
+      s.issued_count || 0,
+      s.pending_count || 0,
+      s.declined_count || 0,
+      (s.total_payment || 0).toFixed(2),
+      (s.concession || 0).toFixed(2),
+      (s.net_payable || 0).toFixed(2),
+      (s.paid_amount || 0).toFixed(2),
+      (s.due_amount || 0).toFixed(2),
+      s.payment_mode || 'CASH',
+      `"${(s.transaction_no || '').replace(/"/g, '""')}"`,
+      s.payment_status || 'UNPAID'
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.setAttribute('download', `Student_Wise_Report_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportSchoolSalesCsv = () => {
+    const headers = [
+      'School', 'Class', 'Sale Date', 'Students', 'Items Sold Qty',
+      'Gross Sale (INR)', 'Concession (INR)', 'Net Sale (INR)', 'Paid (INR)', 'Due (INR)'
+    ];
+    const rows = schoolSalesRows.map((r) => [
+      `"${(r.school_name || '').replace(/"/g, '""')}"`,
+      `"${r.class_grade || ''}"`,
+      r.sale_date || '',
+      r.students_count || 0,
+      r.items_sold_qty || 0,
+      (r.gross_amount || 0).toFixed(2),
+      (r.concession_amount || 0).toFixed(2),
+      (r.net_sale_amount || 0).toFixed(2),
+      (r.paid_amount || 0).toFixed(2),
+      (r.due_amount || 0).toFixed(2)
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.setAttribute('download', `School_Wise_Sale_Report_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   const handleExportBundleCsv = () => {
     const headers = [
@@ -236,7 +385,7 @@ export default function SchoolWiseBooksReport({
 
       {/* Report Mode Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+        <div className="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 border border-slate-200 gap-1">
           <button
             type="button"
             onClick={() => setReportTab('school')}
@@ -246,7 +395,29 @@ export default function SchoolWiseBooksReport({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            School & Book Stock Report
+            School &amp; Book Stock Report
+          </button>
+          <button
+            type="button"
+            onClick={() => setReportTab('student-wise')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              reportTab === 'student-wise'
+                ? 'bg-white text-indigo-700 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Student-Wise Report
+          </button>
+          <button
+            type="button"
+            onClick={() => setReportTab('school-sales')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+              reportTab === 'school-sales'
+                ? 'bg-white text-indigo-700 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            School Sale Report (Class &amp; Date)
           </button>
           <button
             type="button"
@@ -781,6 +952,342 @@ export default function SchoolWiseBooksReport({
         </div>
       </div>
       </>
+      )}
+
+      {/* Student-Wise Report Tab */}
+      {reportTab === 'student-wise' && (
+        <div className="space-y-4">
+          {/* Filters */}
+          <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                <input
+                  type="text"
+                  value={studentSearch}
+                  onChange={(e) => setStudentSearch(e.target.value)}
+                  placeholder="Student name, ID..."
+                  className="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <select
+                value={schoolFilter}
+                onChange={(e) => setSchoolFilter(e.target.value)}
+                className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
+              >
+                <option value="ALL">All Schools</option>
+                {schoolsList.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+              <select
+                value={classFilter}
+                onChange={(e) => setClassFilter(e.target.value)}
+                className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
+              >
+                <option value="">All Classes</option>
+                {classesList.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+              <select
+                value={paymentStatusFilter}
+                onChange={(e) => setPaymentStatusFilter(e.target.value)}
+                className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
+              >
+                <option value="ALL">All Status</option>
+                <option value="PAID">PAID</option>
+                <option value="PARTIAL">PARTIAL</option>
+                <option value="UNPAID">UNPAID</option>
+              </select>
+              <select
+                value={paymentModeFilter}
+                onChange={(e) => setPaymentModeFilter(e.target.value)}
+                className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
+              >
+                <option value="ALL">All Modes</option>
+                <option value="CASH">Cash</option>
+                <option value="UPI">UPI</option>
+                <option value="CARD">Card</option>
+                <option value="ONLINE">Online</option>
+                <option value="BANK_TRANSFER">Bank Transfer</option>
+                <option value="CHEQUE">Cheque</option>
+              </select>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none"
+                title="From Date"
+              />
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none"
+                title="To Date"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => refetchStudentWise()}
+                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                title="Refresh"
+              >
+                <RefreshCw className={`w-4 h-4 ${studentWiseLoading ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={handleExportStudentWiseCsv}
+                disabled={studentWiseRows.length === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Summary Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-xs">
+              <div className="text-[10px] font-bold uppercase text-slate-500">Total Students</div>
+              <div className="text-xl font-extrabold text-slate-900 mt-1">{studentWiseSummary.total_students}</div>
+              <div className="text-[10px] text-slate-500 mt-0.5">
+                Paid: {studentWiseSummary.paid_count} &bull; Partial: {studentWiseSummary.partial_count} &bull; Unpaid: {studentWiseSummary.unpaid_count}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-xs">
+              <div className="text-[10px] font-bold uppercase text-slate-500">Gross Sale</div>
+              <div className="text-xl font-extrabold text-slate-900 mt-1 font-mono">₹{(studentWiseSummary.total_gross || 0).toFixed(2)}</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-white border border-amber-200 shadow-xs">
+              <div className="text-[10px] font-bold uppercase text-amber-700">Net Payable</div>
+              <div className="text-xl font-extrabold text-amber-700 mt-1 font-mono">₹{(studentWiseSummary.total_net_payable || 0).toFixed(2)}</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-white border border-emerald-200 shadow-xs">
+              <div className="text-[10px] font-bold uppercase text-emerald-700">Total Paid</div>
+              <div className="text-xl font-extrabold text-emerald-700 mt-1 font-mono">₹{(studentWiseSummary.total_paid || 0).toFixed(2)}</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-white border border-red-200 shadow-xs">
+              <div className="text-[10px] font-bold uppercase text-red-700">Total Due</div>
+              <div className="text-xl font-extrabold text-red-600 mt-1 font-mono">₹{(studentWiseSummary.total_due || 0).toFixed(2)}</div>
+            </div>
+          </div>
+
+          {/* Student-Wise Table */}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 text-[11px] uppercase">
+                <tr>
+                  <th className="py-2.5 px-3">Date</th>
+                  <th className="py-2.5 px-3">Student</th>
+                  <th className="py-2.5 px-3">School &amp; Class</th>
+                  <th className="py-2.5 px-3 text-center">Items (Iss / Pen / NT)</th>
+                  <th className="py-2.5 px-3 text-right">Net Payable</th>
+                  <th className="py-2.5 px-3 text-right">Paid</th>
+                  <th className="py-2.5 px-3 text-right">Due</th>
+                  <th className="py-2.5 px-3 text-center">Mode</th>
+                  <th className="py-2.5 px-3 text-center">Status</th>
+                  <th className="py-2.5 px-3 text-center">Bill</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {studentWiseRows.length === 0 ? (
+                  <tr>
+                    <td colSpan="10" className="py-8 text-center text-slate-400">No student records match the selected filters.</td>
+                  </tr>
+                ) : (
+                  studentWiseRows.map((s) => (
+                    <tr key={s.id} className="hover:bg-slate-50/70">
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 whitespace-nowrap">{s.entry_date}</td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-bold text-slate-900">{s.student_name}</div>
+                        <div className="text-[10px] text-slate-500 font-mono">{s.student_id}{s.father_name ? ` • S/o ${s.father_name}` : ''}</div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-semibold text-slate-800">{s.school_name}</div>
+                        <div className="text-[10px] text-blue-700 font-bold">{s.class_grade} (Sec {s.section})</div>
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span className="text-emerald-700 font-bold">{s.issued_count}</span> /{' '}
+                        <span className="text-amber-600 font-bold">{s.pending_count}</span> /{' '}
+                        <span className="text-slate-400 font-bold">{s.declined_count}</span>
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">₹{(s.net_payable || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-700">₹{(s.paid_amount || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-red-600">₹{(s.due_amount || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10px]">{s.payment_mode || 'CASH'}</span>
+                        {s.transaction_no && (
+                          <div className="text-[10px] font-mono text-slate-500 mt-0.5">{s.transaction_no}</div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          s.payment_status === 'PAID' ? 'bg-emerald-50 text-emerald-700' :
+                          s.payment_status === 'PARTIAL' ? 'bg-amber-50 text-amber-700' :
+                          'bg-red-50 text-red-700'
+                        }`}>
+                          {s.payment_status}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setBillStudent(s)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px]"
+                        >
+                          <Receipt className="w-3 h-3" />
+                          <span>Bill</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* School-Wise Sale Report (Class-Wise & Date-Wise) Tab */}
+      {reportTab === 'school-sales' && (
+        <div className="space-y-4">
+          <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={schoolFilter}
+                onChange={(e) => setSchoolFilter(e.target.value)}
+                className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
+              >
+                <option value="ALL">All Schools</option>
+                {schoolsList.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+              <select
+                value={classFilter}
+                onChange={(e) => setClassFilter(e.target.value)}
+                className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
+              >
+                <option value="">All Classes</option>
+                {classesList.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none"
+                title="From Date"
+              />
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none"
+                title="To Date"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => refetchSchoolSales()}
+                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                title="Refresh"
+              >
+                <RefreshCw className={`w-4 h-4 ${schoolSalesLoading ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={handleExportSchoolSalesCsv}
+                disabled={schoolSalesRows.length === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Summary Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-xs">
+              <div className="text-[10px] font-bold uppercase text-slate-500">Schools / Classes</div>
+              <div className="text-xl font-extrabold text-slate-900 mt-1">{schoolSalesSummary.total_schools} / {schoolSalesSummary.total_classes}</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-xs">
+              <div className="text-[10px] font-bold uppercase text-slate-500">Students / Items Sold</div>
+              <div className="text-xl font-extrabold text-slate-900 mt-1">{schoolSalesSummary.total_students} / {schoolSalesSummary.total_items_sold}</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-white border border-indigo-200 shadow-xs">
+              <div className="text-[10px] font-bold uppercase text-indigo-700">Net Sale</div>
+              <div className="text-xl font-extrabold text-indigo-700 mt-1 font-mono">₹{(schoolSalesSummary.total_net_sale || 0).toFixed(2)}</div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-white border border-emerald-200 shadow-xs">
+              <div className="text-[10px] font-bold uppercase text-emerald-700">Collected</div>
+              <div className="text-xl font-extrabold text-emerald-700 mt-1 font-mono">₹{(schoolSalesSummary.total_paid || 0).toFixed(2)}</div>
+              <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                {Object.entries(schoolSalesSummary.payment_mode_totals || {}).map(([m, amt]) => `${m}: ₹${amt}`).join(' • ') || 'No payments'}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-xl bg-white border border-red-200 shadow-xs">
+              <div className="text-[10px] font-bold uppercase text-red-700">Due Balance</div>
+              <div className="text-xl font-extrabold text-red-600 mt-1 font-mono">₹{(schoolSalesSummary.total_due || 0).toFixed(2)}</div>
+            </div>
+          </div>
+
+          {/* Class-Wise & Date-Wise Sale Table */}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 text-[11px] uppercase">
+                <tr>
+                  <th className="py-2.5 px-3">School</th>
+                  <th className="py-2.5 px-3">Class</th>
+                  <th className="py-2.5 px-3">Date</th>
+                  <th className="py-2.5 px-3 text-center">Students</th>
+                  <th className="py-2.5 px-3 text-center">Items Sold</th>
+                  <th className="py-2.5 px-3 text-right">Gross Sale</th>
+                  <th className="py-2.5 px-3 text-right">Concession</th>
+                  <th className="py-2.5 px-3 text-right">Net Sale</th>
+                  <th className="py-2.5 px-3 text-right">Paid</th>
+                  <th className="py-2.5 px-3 text-right">Due</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {schoolSalesRows.length === 0 ? (
+                  <tr>
+                    <td colSpan="10" className="py-8 text-center text-slate-400">No sales data found for selected filters.</td>
+                  </tr>
+                ) : (
+                  schoolSalesRows.map((r, idx) => (
+                    <tr key={`${r.school_id}-${r.class_id}-${r.sale_date}-${idx}`} className="hover:bg-slate-50/70">
+                      <td className="py-2.5 px-3 font-bold text-slate-900">{r.school_name}</td>
+                      <td className="py-2.5 px-3 font-bold text-blue-700">{r.class_grade}</td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600">{r.sale_date}</td>
+                      <td className="py-2.5 px-3 text-center font-semibold">{r.students_count}</td>
+                      <td className="py-2.5 px-3 text-center font-bold text-indigo-700">{r.items_sold_qty}</td>
+                      <td className="py-2.5 px-3 text-right font-mono">₹{(r.gross_amount || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono text-amber-700">₹{(r.concession_amount || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">₹{(r.net_sale_amount || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-700">₹{(r.paid_amount || 0).toFixed(2)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-red-600">₹{(r.due_amount || 0).toFixed(2)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {billStudent && (
+        <StudentBillModal student={billStudent} onClose={() => setBillStudent(null)} />
       )}
     </div>
   );

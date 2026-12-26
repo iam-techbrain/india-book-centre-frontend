@@ -22,8 +22,17 @@ import {
   Receipt,
   Edit2
 } from 'lucide-react';
-import { studentsAPI, schoolsAPI, mastersAPI, bundlesAPI } from '../../services/api';
+import { studentsAPI, schoolsAPI, mastersAPI, bundlesAPI, itemsAPI } from '../../services/api';
 import StudentBillModal from './StudentBillModal';
+
+const PAYMENT_MODES = [
+  { value: 'CASH', label: 'Cash' },
+  { value: 'UPI', label: 'UPI / QR' },
+  { value: 'CARD', label: 'Card' },
+  { value: 'ONLINE', label: 'Online' },
+  { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+  { value: 'CHEQUE', label: 'Cheque' }
+];
 
 export default function StudentsManager() {
   const queryClient = useQueryClient();
@@ -80,6 +89,10 @@ export default function StudentsManager() {
   const [concession, setConcession] = useState(0);
   const [concessionReason, setConcessionReason] = useState('');
   const [paidAmount, setPaidAmount] = useState(0);
+  const [paymentMode, setPaymentMode] = useState('CASH');
+  const [transactionNo, setTransactionNo] = useState('');
+  const [extraItemId, setExtraItemId] = useState('');
+  const [extraItemQty, setExtraItemQty] = useState('1');
   const [billStudent, setBillStudent] = useState(null);
 
   // Edit Student Modal State
@@ -244,6 +257,16 @@ export default function StudentsManager() {
     }
   });
   const allActiveBundles = bundlesListData || [];
+
+  // Query inventory items for adding extra copies/items in Student Set modal
+  const { data: extraInventoryItems = [] } = useQuery({
+    queryKey: ['items', 'student-extra-picker'],
+    queryFn: async () => {
+      const res = await itemsAPI.getAll({});
+      return res.data || [];
+    },
+    enabled: Boolean(selectedStudent)
+  });
 
   const getBundlesForStudent = (sid, cid) =>
     allActiveBundles.filter(
@@ -750,12 +773,14 @@ export default function StudentsManager() {
     };
   }, [students, finSummary, rowEdits]);
 
-  // Handle inline typing of Concession, Paid Amount, Concession Reason or Remarks
+  // Handle inline typing of Concession, Paid Amount, Payment Mode, Concession Reason or Remarks
   const handleRowFinanceChange = (student, field, value) => {
     setRowEdits((prev) => {
       const existing = prev[student.id] || {
         concession: student.concession ?? 0,
         paid_amount: student.paid_amount ?? 0,
+        payment_mode: student.payment_mode || 'CASH',
+        transaction_no: student.transaction_no || '',
         concession_reason: student.concession_reason || '',
         remarks: student.remarks || ''
       };
@@ -795,6 +820,8 @@ export default function StudentsManager() {
 
     const concVal = Math.max(0, parseFloat(edit.concession) || 0);
     const paidVal = Math.max(0, parseFloat(edit.paid_amount) || 0);
+    const modeVal = (edit.payment_mode || student.payment_mode || 'CASH').toUpperCase();
+    const txnVal = edit.transaction_no !== undefined ? edit.transaction_no : (student.transaction_no || '');
     const concReason = edit.concession_reason !== undefined ? edit.concession_reason : (student.concession_reason || '');
     const remarksVal = edit.remarks !== undefined ? edit.remarks : (student.remarks || '');
 
@@ -802,6 +829,8 @@ export default function StudentsManager() {
       await studentsAPI.updateChecklist(student.id, {
         concession: concVal,
         paid_amount: paidVal,
+        payment_mode: modeVal,
+        transaction_no: txnVal,
         concession_reason: concReason,
         remarks: remarksVal
       });
@@ -825,14 +854,18 @@ export default function StudentsManager() {
   };
 
   // One-click Pay Full Amount & Save for a student row
-  const handlePayFullAmount = async (student, netAmount, concessionAmount) => {
+  const handlePayFullAmount = async (student, netAmount, concessionAmount, modeOverride) => {
     setSavingRows((prev) => ({ ...prev, [student.id]: true }));
     setErrorMsg(null);
     setSuccessMsg(null);
+    const chosenMode = (modeOverride || rowEdits[student.id]?.payment_mode || student.payment_mode || 'CASH').toUpperCase();
+    const chosenTxn = rowEdits[student.id]?.transaction_no !== undefined ? rowEdits[student.id].transaction_no : (student.transaction_no || '');
     try {
       await studentsAPI.updateChecklist(student.id, {
         concession: Math.max(0, parseFloat(concessionAmount) || 0),
-        paid_amount: Math.max(0, parseFloat(netAmount) || 0)
+        paid_amount: Math.max(0, parseFloat(netAmount) || 0),
+        payment_mode: chosenMode,
+        transaction_no: chosenTxn
       });
       setRowEdits((prev) => {
         const next = { ...prev };
@@ -875,6 +908,10 @@ export default function StudentsManager() {
     setConcession(student.concession || 0);
     setConcessionReason(student.concession_reason || '');
     setPaidAmount(student.paid_amount || 0);
+    setPaymentMode((student.payment_mode || 'CASH').toUpperCase());
+    setTransactionNo(student.transaction_no || '');
+    setExtraItemId('');
+    setExtraItemQty('1');
   };
 
   // Open Bill Modal merging any unsaved inline row financial edits
@@ -888,6 +925,8 @@ export default function StudentsManager() {
       ...student,
       concession: edit.concession ?? student.concession,
       paid_amount: edit.paid_amount ?? student.paid_amount,
+      payment_mode: edit.payment_mode ?? student.payment_mode,
+      transaction_no: edit.transaction_no ?? student.transaction_no,
       concession_reason: edit.concession_reason ?? student.concession_reason,
       remarks: edit.remarks ?? student.remarks
     });
@@ -977,6 +1016,64 @@ export default function StudentsManager() {
     setChecklistItems(updated);
   };
 
+  // Modal change item quantity (e.g. student takes 5 copies instead of bundle default)
+  const setItemQty = (index, nextQtyRaw) => {
+    const qty = Math.max(1, parseInt(nextQtyRaw) || 1);
+    const updated = [...checklistItems];
+    const item = { ...updated[index] };
+    const price = parseFloat(item.price) || 0;
+    const taxRate = (item.is_taxable || parseFloat(item.tax_rate) > 0) ? (parseFloat(item.tax_rate) || 0) : 0;
+    const lineTotal = Math.round(price * qty * (1 + taxRate / 100) * 100) / 100;
+    const itemStatus = (item.item_status || (item.purchased ? 'ISSUED' : 'PENDING')).toUpperCase();
+    const hasBundle = Boolean(selectedStudent?.bundle_id || item.bundle_id);
+    const isPayable = itemStatus === 'ISSUED' || (itemStatus === 'PENDING' && hasBundle);
+
+    item.qty = qty;
+    item.subtotal = isPayable ? lineTotal : 0;
+    updated[index] = item;
+    setChecklistItems(updated);
+  };
+
+  // Add extra copy or item from warehouse inventory into this student's set
+  const handleAddExtraItemToSet = () => {
+    const picked = extraInventoryItems.find((it) => String(it.id) === String(extraItemId));
+    if (!picked) return;
+    const addQty = Math.max(1, parseInt(extraItemQty) || 1);
+    const code = (picked.item_code || '').toString().trim().toUpperCase();
+    const existingIdx = checklistItems.findIndex((it) => (it.code || it.item_code || '').toUpperCase() === code);
+
+    if (existingIdx >= 0) {
+      const existing = checklistItems[existingIdx];
+      setItemQty(existingIdx, (parseInt(existing.qty) || 1) + addQty);
+    } else {
+      const price = parseFloat(picked.price) || 0;
+      const taxRate = (picked.is_taxable || parseFloat(picked.tax_rate) > 0) ? (parseFloat(picked.tax_rate) || 0) : 0;
+      const lineTotal = Math.round(price * addQty * (1 + taxRate / 100) * 100) / 100;
+      setChecklistItems((prev) => [
+        ...prev,
+        {
+          item_id: picked.id,
+          code,
+          name: picked.name,
+          item_type: picked.item_type || 'COPY',
+          subject: picked.subject || '-',
+          source_type: 'OTHER',
+          price,
+          is_taxable: Boolean(picked.is_taxable || taxRate > 0),
+          tax_rate: taxRate,
+          qty: addQty,
+          purchased: true,
+          item_status: 'ISSUED',
+          status: 'YES',
+          reason: 'Added Extra',
+          subtotal: lineTotal
+        }
+      ]);
+    }
+    setExtraItemId('');
+    setExtraItemQty('1');
+  };
+
   // Calculate real-time numbers in Details modal
   const calcGross = Math.round(checklistItems.reduce((acc, it) => acc + (parseFloat(it.subtotal) || 0), 0) * 100) / 100;
   const parsedConcession = Math.max(0, parseFloat(concession) || 0);
@@ -999,7 +1096,9 @@ export default function StudentsManager() {
         checked_items: checklistItems,
         concession: parsedConcession,
         concession_reason: concessionReason,
-        paid_amount: parsedPaid
+        paid_amount: parsedPaid,
+        payment_mode: paymentMode,
+        transaction_no: transactionNo
       }
     });
   };
@@ -1658,6 +1757,8 @@ export default function StudentsManager() {
                   const currentEdit = rowEdits[student.id];
                   const rowConcession = currentEdit !== undefined && currentEdit.concession !== undefined ? currentEdit.concession : (student.concession ?? 0);
                   const rowPaid = currentEdit !== undefined && currentEdit.paid_amount !== undefined ? currentEdit.paid_amount : (student.paid_amount ?? 0);
+                  const rowPaymentMode = currentEdit !== undefined && currentEdit.payment_mode !== undefined ? currentEdit.payment_mode : (student.payment_mode || 'CASH');
+                  const rowTxnNo = currentEdit !== undefined && currentEdit.transaction_no !== undefined ? currentEdit.transaction_no : (student.transaction_no || '');
                   const rowConcReason = currentEdit !== undefined && currentEdit.concession_reason !== undefined ? currentEdit.concession_reason : (student.concession_reason || '');
                   const rowRemarks = currentEdit !== undefined && currentEdit.remarks !== undefined ? currentEdit.remarks : (student.remarks || '');
                   const isRowDirty = Boolean(currentEdit?.isDirty);
@@ -1821,6 +1922,11 @@ export default function StudentsManager() {
                                         {it.name}
                                       </span>
                                     </label>
+                                    {(parseInt(it.qty) || 1) > 1 && (
+                                      <span className="px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-700 text-[10px] font-extrabold shrink-0">
+                                        x{it.qty}
+                                      </span>
+                                    )}
                                     <span className="text-[10px] text-slate-500 font-mono shrink-0">
                                       ({it.subject || '-'})
                                     </span>
@@ -1852,9 +1958,9 @@ export default function StudentsManager() {
                         )}
                       </td>
 
-                      {/* 3. Fees & Payment Card: Status, Net, Conc, Paid, Due */}
+                      {/* 3. Fees & Payment Card: Status, Net, Conc, Paid, Due, Mode */}
                       <td className="py-2 px-1.5 whitespace-nowrap align-top w-[195px]">
-                        <div className={`w-full h-[165px] p-2.5 rounded-xl flex flex-col justify-between transition-all ${cardHighlightClass}`}>
+                        <div className={`w-full min-h-[165px] p-2.5 rounded-xl flex flex-col justify-between transition-all ${cardHighlightClass}`}>
                           <div className="flex items-center justify-between gap-1 pb-1 border-b border-slate-200/80 shrink-0">
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${
                               rowStatus === 'PAID' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
@@ -1934,6 +2040,47 @@ export default function StudentsManager() {
                                 />
                               </div>
                             </div>
+
+                            {/* 5. Payment Mode selector */}
+                            <div className="flex items-center gap-1.5">
+                              <label className="text-[10px] font-bold text-indigo-800 w-11 shrink-0 select-none">
+                                Mode:
+                              </label>
+                              <select
+                                value={rowPaymentMode}
+                                onChange={(e) => handleRowFinanceChange(student, 'payment_mode', e.target.value)}
+                                className={`flex-1 px-1.5 py-1 text-[11px] font-bold rounded-md outline-none transition ${
+                                  isRowDirty
+                                    ? 'border-2 border-red-500 bg-red-50 text-red-900'
+                                    : 'border border-indigo-200 bg-white text-indigo-900 hover:border-indigo-300 focus:ring-1 focus:ring-indigo-500'
+                                }`}
+                                title="Payment Mode (Cash, UPI, Card, etc.)"
+                              >
+                                {PAYMENT_MODES.map((m) => (
+                                  <option key={m.value} value={m.value}>{m.label}</option>
+                                ))}
+                              </select>
+                            </div>
+
+                            {/* 6. Transaction No input */}
+                            <div className="flex items-center gap-1.5">
+                              <label className="text-[10px] font-bold text-slate-600 w-11 shrink-0 select-none">
+                                Txn No:
+                              </label>
+                              <input
+                                type="text"
+                                value={rowTxnNo}
+                                onChange={(e) => handleRowFinanceChange(student, 'transaction_no', e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter' && isRowDirty) handleSaveStudentFinance(student); }}
+                                placeholder="UTR / Ref No."
+                                className={`flex-1 px-2 py-1 text-[11px] font-mono rounded-md outline-none transition ${
+                                  isRowDirty
+                                    ? 'border-2 border-red-500 bg-red-50 text-red-900'
+                                    : 'border border-slate-200 bg-white text-slate-800 hover:border-slate-300 focus:ring-1 focus:ring-indigo-500'
+                                }`}
+                                title="Transaction / UTR / Reference Number"
+                              />
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -1954,10 +2101,12 @@ export default function StudentsManager() {
                                     ? 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100 shadow-2xs'
                                     : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
                                 }`}
-                                title={primaryBundle ? `Apply ${primaryBundle.bundle_name} (₹${primaryBundle.bundle_price})` : 'No bundle available for this class'}
+                                title={primaryBundle ? `Apply ${primaryBundle.bundle_name} (₹${primaryBundle.bundle_price}) • Ready: ${primaryBundle.remaining_qty}/${primaryBundle.prepared_qty}` : 'No bundle available for this class'}
                               >
                                 <Package className="w-3.5 h-3.5 shrink-0" />
-                                <span>Apply Bundle</span>
+                                <span className="truncate">
+                                  {primaryBundle ? `Apply (${primaryBundle.remaining_qty} left)` : 'Apply Bundle'}
+                                </span>
                               </button>
                             );
                           })()}
@@ -1965,7 +2114,7 @@ export default function StudentsManager() {
                           <button
                             type="button"
                             disabled={rowStatus === 'PAID' || rowNet <= 0 || Boolean(savingRows[student.id])}
-                            onClick={() => handlePayFullAmount(student, rowNet, rowConcession)}
+                            onClick={() => handlePayFullAmount(student, rowNet, rowConcession, rowPaymentMode)}
                             className={`w-full inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg font-bold text-[11px] transition ${
                               rowStatus === 'PAID' || rowNet <= 0
                                 ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
@@ -2131,8 +2280,43 @@ export default function StudentsManager() {
 
             {/* Checklist items list */}
             <div className="flex-1 overflow-y-auto p-5 space-y-2">
+              {/* Add Extra Copy / Item to Student Set */}
+              <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 flex flex-wrap items-center gap-2 mb-3">
+                <span className="text-[11px] font-bold text-indigo-800 shrink-0">+ Add Copy / Extra Item:</span>
+                <select
+                  value={extraItemId}
+                  onChange={(e) => setExtraItemId(e.target.value)}
+                  className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs font-semibold outline-none"
+                >
+                  <option value="">-- Select Copy / Book / Item --</option>
+                  {extraInventoryItems.map((it) => (
+                    <option key={it.id} value={it.id}>
+                      {it.name} ({it.item_type}) - ₹{it.price} [Stock: {it.stock_qty}]
+                    </option>
+                  ))}
+                </select>
+                <div className="flex items-center gap-1">
+                  <span className="text-[10px] font-bold text-slate-600">Qty:</span>
+                  <input
+                    type="number"
+                    min="1"
+                    value={extraItemQty}
+                    onChange={(e) => setExtraItemQty(e.target.value)}
+                    className="w-14 px-2 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs font-bold text-center outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={!extraItemId}
+                  onClick={handleAddExtraItemToSet}
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition disabled:opacity-40"
+                >
+                  Add to Set
+                </button>
+              </div>
+
               <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                Mark Items Delivered / Purchased:
+                Mark Items Delivered / Purchased (Adjust Qty if needed):
               </div>
 
               {checklistItems.map((item, idx) => {
@@ -2170,8 +2354,32 @@ export default function StudentsManager() {
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-500">
-                          Code: {item.code} {item.subject ? `&bull; ${item.subject}` : ''} &bull; Qty: {item.qty || 1}
+                        <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
+                          <span>Code: {item.code} {item.subject ? `&bull; ${item.subject}` : ''}</span>
+                          <span className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-md px-1.5 py-0.5">
+                            <span className="text-[10px] font-bold text-slate-500">Qty:</span>
+                            <button
+                              type="button"
+                              onClick={() => setItemQty(idx, (parseInt(item.qty) || 1) - 1)}
+                              className="w-4 h-4 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="number"
+                              min="1"
+                              value={item.qty || 1}
+                              onChange={(e) => setItemQty(idx, e.target.value)}
+                              className="w-10 text-center text-xs font-extrabold text-indigo-700 bg-transparent outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setItemQty(idx, (parseInt(item.qty) || 1) + 1)}
+                              className="w-4 h-4 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center"
+                            >
+                              +
+                            </button>
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -2273,9 +2481,9 @@ export default function StudentsManager() {
                 </div>
               </div>
 
-              {/* Status and Action Buttons */}
-              <div className="flex items-center justify-between pt-2">
-                <div className="text-xs font-medium flex items-center gap-2">
+              {/* Status, Payment Mode and Action Buttons */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <div className="text-xs font-medium flex flex-wrap items-center gap-2">
                   <span className="text-slate-600 font-semibold">Payment Status:</span>
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                     dynamicPaymentStatus === 'PAID' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
@@ -2284,6 +2492,24 @@ export default function StudentsManager() {
                   }`}>
                     {dynamicPaymentStatus}
                   </span>
+
+                  <span className="text-slate-600 font-semibold ml-1">Mode:</span>
+                  <select
+                    value={paymentMode}
+                    onChange={(e) => setPaymentMode(e.target.value)}
+                    className="px-2 py-1 rounded-lg border border-indigo-200 bg-white text-indigo-800 text-xs font-bold outline-none"
+                  >
+                    {PAYMENT_MODES.map((m) => (
+                      <option key={m.value} value={m.value}>{m.label}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={transactionNo}
+                    onChange={(e) => setTransactionNo(e.target.value)}
+                    placeholder="Txn / UTR No."
+                    className="w-32 px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 text-xs font-mono outline-none"
+                  />
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -2294,7 +2520,9 @@ export default function StudentsManager() {
                       items_checklist: checklistItems,
                       concession: parsedConcession,
                       concession_reason: concessionReason,
-                      paid_amount: parsedPaid
+                      paid_amount: parsedPaid,
+                      payment_mode: paymentMode,
+                      transaction_no: transactionNo
                     })}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold text-xs transition"
                   >
@@ -2363,7 +2591,7 @@ export default function StudentsManager() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Section</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Section (Optional)</label>
                   <select
                     value={registerForm.section_id}
                     onChange={(e) => setRegisterForm({ ...registerForm, section_id: parseInt(e.target.value) || 1 })}
@@ -2401,7 +2629,7 @@ export default function StudentsManager() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Father's Name</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Father's Name (Optional)</label>
                 <input
                   type="text"
                   value={registerForm.father_name}
@@ -2467,7 +2695,7 @@ export default function StudentsManager() {
             </div>
 
             <p className="text-xs text-slate-500">
-              Bulk enroll students for a school. <strong>Class</strong> must match Master Classes (0 rows saved if any row fails validation).
+              Bulk enroll students for a school. <strong>Required:</strong> Student-ID, Student-Name, Class (must match Master Classes). <strong>Optional:</strong> Father-Name, Section (defaults to A), Email-ID.
             </p>
 
             {/* School Warning if No School in List */}
