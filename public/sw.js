@@ -1,8 +1,6 @@
-// India Book House - Progressive Web App (PWA) Service Worker
-const CACHE_NAME = 'ibh-pwa-cache-v1';
+// India Book Centre - Progressive Web App (PWA) Service Worker
+const CACHE_NAME = 'ibh-pwa-cache-v2';
 const STATIC_ASSETS = [
-  '/',
-  '/index.html',
   '/manifest.json',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -10,7 +8,7 @@ const STATIC_ASSETS = [
   '/icons/icon.svg'
 ];
 
-// 1. Install event: pre-cache application shell
+// 1. Install event: pre-cache static icons/manifest & activate immediately
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -19,7 +17,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// 2. Activate event: purge old outdated caches
+// 2. Activate event: purge all old outdated caches (including v1 stale index.html)
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
@@ -34,17 +32,16 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// 3. Fetch event: Network-first for API, Cache-first for static assets
+// 3. Fetch event: Network-First for API & HTML navigation, Cache-First for immutable assets
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests and chrome-extension schemes
   if (request.method !== 'GET' || url.protocol.startsWith('chrome-extension')) {
     return;
   }
 
-  // API endpoints: Network-First (always fresh data for billing & student rosters)
+  // API endpoints: Network-First
   if (url.pathname.startsWith('/api')) {
     event.respondWith(
       fetch(request).catch(() => {
@@ -64,22 +61,36 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets (HTML, JS, CSS, images, fonts): Cache-first with network fallback
+  // HTML / SPA Navigation requests: ALWAYS Network-First so new deployments never serve stale index.html
+  if (request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
+    event.respondWith(
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+
+  // Static assets (JS, CSS, images, fonts): Cache-First, only caching valid non-HTML responses
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       if (cachedResponse) {
-        // Return cached and update cache in background (stale-while-revalidate)
-        fetch(request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, networkResponse));
-          }
-        }).catch(() => {});
         return cachedResponse;
       }
 
-      // If not in cache, fetch from network and cache it
       return fetch(request).then((networkResponse) => {
         if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+          return networkResponse;
+        }
+        const contentType = networkResponse.headers.get('content-type') || '';
+        const isAssetFile = /\.(js|css|png|jpg|jpeg|svg|woff2?)(\?|$)/i.test(url.pathname);
+        if (isAssetFile && contentType.includes('text/html')) {
           return networkResponse;
         }
         const responseToCache = networkResponse.clone();
@@ -87,11 +98,6 @@ self.addEventListener('fetch', (event) => {
           cache.put(request, responseToCache);
         });
         return networkResponse;
-      }).catch(() => {
-        // Fallback for navigation requests to root index.html
-        if (request.mode === 'navigate') {
-          return caches.match('/index.html') || caches.match('/');
-        }
       });
     })
   );
