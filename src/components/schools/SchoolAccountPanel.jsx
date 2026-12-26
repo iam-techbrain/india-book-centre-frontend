@@ -267,7 +267,7 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Paisa Dala (Deposit)</span>
+            <span>Add Deposit</span>
           </button>
           <button
             type="button"
@@ -275,7 +275,7 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-xs"
           >
             <MinusCircle className="w-3.5 h-3.5" />
-            <span>Kharch Kiya (Expense)</span>
+            <span>Add Expense</span>
           </button>
           <button
             type="button"
@@ -292,19 +292,19 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div className="p-3.5 rounded-xl bg-white border border-emerald-200 shadow-xs">
-          <div className="text-[10px] font-bold uppercase text-emerald-700">Kitna Paisa Dala</div>
+          <div className="text-[10px] font-bold uppercase text-emerald-700">Total Deposited</div>
           <div className="text-xl font-extrabold text-emerald-700 mt-1 font-mono">₹{(overall.total_deposited || 0).toFixed(2)}</div>
-          <div className="text-[10px] text-slate-500 mt-0.5">Total Deposited</div>
+          <div className="text-[10px] text-slate-500 mt-0.5">Funds Added</div>
         </div>
         <div className="p-3.5 rounded-xl bg-white border border-blue-200 shadow-xs">
-          <div className="text-[10px] font-bold uppercase text-blue-700">Kitna Aaya (Sales)</div>
+          <div className="text-[10px] font-bold uppercase text-blue-700">Sales Collected</div>
           <div className="text-xl font-extrabold text-blue-700 mt-1 font-mono">₹{(overall.student_sales_collected || 0).toFixed(2)}</div>
           <div className="text-[10px] text-amber-600 mt-0.5">Due: ₹{(overall.student_sales_due || 0).toFixed(2)}</div>
         </div>
         <div className="p-3.5 rounded-xl bg-white border border-red-200 shadow-xs">
-          <div className="text-[10px] font-bold uppercase text-red-700">Kitna Kharch Kiya</div>
+          <div className="text-[10px] font-bold uppercase text-red-700">Total Expenses</div>
           <div className="text-xl font-extrabold text-red-600 mt-1 font-mono">₹{(overall.total_expenses || 0).toFixed(2)}</div>
-          <div className="text-[10px] text-slate-500 mt-0.5">Total Expenses</div>
+          <div className="text-[10px] text-slate-500 mt-0.5">Amount Spent</div>
         </div>
         <div className="p-3.5 rounded-xl bg-white border border-indigo-200 shadow-xs">
           <div className="text-[10px] font-bold uppercase text-indigo-700">Account Balance</div>
@@ -312,13 +312,13 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
           <div className="text-[10px] text-slate-500 mt-0.5">Fund Left: ₹{(overall.fund_balance || 0).toFixed(2)}</div>
         </div>
         <div className="p-3.5 rounded-xl bg-white border border-amber-200 shadow-xs">
-          <div className="text-[10px] font-bold uppercase text-amber-700">Books Stock / Lana Hai</div>
+          <div className="text-[10px] font-bold uppercase text-amber-700">Books Stock / Needed</div>
           <div className="text-xl font-extrabold text-slate-900 mt-1">
             <span className="text-emerald-700">{overall.total_books_available || 0}</span>
             <span className="text-slate-400 mx-1">/</span>
             <span className="text-red-600">{overall.total_books_needed || 0}</span>
           </div>
-          <div className="text-[10px] text-slate-500 mt-0.5">Available / Aur Lana Hai</div>
+          <div className="text-[10px] text-slate-500 mt-0.5">Available / To Bring</div>
         </div>
       </div>
 
@@ -338,12 +338,12 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
                 <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-bold">{sch.school_code}</span>
               </div>
               <div className="grid grid-cols-3 gap-1.5 text-[10px] pt-1 border-t border-slate-100">
-                <div>Dala: <strong className="text-emerald-700">₹{sch.total_deposited}</strong></div>
-                <div>Aaya: <strong className="text-blue-700">₹{sch.student_sales_collected}</strong></div>
-                <div>Kharch: <strong className="text-red-600">₹{sch.total_expenses}</strong></div>
+                <div>Deposited: <strong className="text-emerald-700">₹{sch.total_deposited}</strong></div>
+                <div>Sales: <strong className="text-blue-700">₹{sch.student_sales_collected}</strong></div>
+                <div>Expenses: <strong className="text-red-600">₹{sch.total_expenses}</strong></div>
                 <div>Net Bal: <strong className="text-indigo-700">₹{sch.net_account_balance}</strong></div>
                 <div>Books: <strong className="text-emerald-700">{sch.total_books_available}</strong></div>
-                <div>Lana Hai: <strong className="text-red-600">{sch.total_books_needed}</strong></div>
+                <div>To Bring: <strong className="text-red-600">{sch.total_books_needed}</strong></div>
               </div>
             </div>
           ))}
@@ -364,14 +364,14 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
           onClick={() => setSubTab('expenses')}
           className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'expenses' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}`}
         >
-          Kaha Kharch Hua (Category Breakdown)
+          Expense Breakdown (By Category)
         </button>
         <button
           type="button"
           onClick={() => setSubTab('books')}
           className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'books' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'}`}
         >
-          Book Kitna Hai &amp; Aur Lana Hai ({allBooksRows.length})
+          Books Available &amp; To Bring ({allBooksRows.length})
         </button>
       </div>
 
@@ -384,7 +384,7 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
                 <th className="py-2.5 px-3">Date</th>
                 <th className="py-2.5 px-3">School</th>
                 <th className="py-2.5 px-3">Type</th>
-                <th className="py-2.5 px-3">Category / Kaha Kharch</th>
+                <th className="py-2.5 px-3">Expense Category</th>
                 <th className="py-2.5 px-3">Description</th>
                 <th className="py-2.5 px-3">Employee</th>
                 <th className="py-2.5 px-3">Mode / Txn</th>
@@ -408,7 +408,7 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
                       <td className="py-2.5 px-3 font-bold text-slate-900">{t.school_name}</td>
                       <td className="py-2.5 px-3">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${isExp ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>
-                          {isExp ? 'KHARCH' : 'DEPOSIT'}
+                          {isExp ? 'EXPENSE' : 'DEPOSIT'}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 font-semibold text-slate-700">{t.category || '-'}</td>
@@ -443,7 +443,7 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
       {/* Sub-tab 2: Expense Category Breakdown */}
       {subTab === 'expenses' && (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-3">
-          <h4 className="text-xs font-extrabold uppercase text-slate-700">Kaha Kharch Hua (Expense Breakdown)</h4>
+          <h4 className="text-xs font-extrabold uppercase text-slate-700">Expense Breakdown by Category</h4>
           {Object.keys(overall.expense_by_category || {}).length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-400">No expenses recorded yet.</div>
           ) : (
@@ -468,10 +468,10 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
                 <th className="py-2.5 px-3">School</th>
                 <th className="py-2.5 px-3">Code</th>
                 <th className="py-2.5 px-3">Book / Item Name</th>
-                <th className="py-2.5 px-3 text-right">Kitna Hai (Available)</th>
+                <th className="py-2.5 px-3 text-right">Available Qty</th>
                 <th className="py-2.5 px-3 text-right">Sold</th>
                 <th className="py-2.5 px-3 text-right">Pending / Due</th>
-                <th className="py-2.5 px-3 text-right">Aur Lana Hai (To Bring)</th>
+                <th className="py-2.5 px-3 text-right">To Bring (Shortage)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -515,7 +515,7 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Wallet className={`w-5 h-5 ${txnModalType === 'DEPOSIT' ? 'text-emerald-600' : 'text-red-600'}`} />
-                <span>{txnModalType === 'DEPOSIT' ? 'Paisa Dala (Add School Deposit)' : 'Kharch Kiya (Record School Expense)'}</span>
+                <span>{txnModalType === 'DEPOSIT' ? 'Add School Deposit' : 'Record School Expense'}</span>
               </h3>
               <button type="button" onClick={() => setTxnModalType(null)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -566,7 +566,7 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    {txnModalType === 'EXPENSE' ? 'Kaha Kharch Hua (Category)' : 'Category'}
+                    {txnModalType === 'EXPENSE' ? 'Expense Category' : 'Category'}
                   </label>
                   {txnModalType === 'EXPENSE' ? (
                     <select
@@ -628,12 +628,12 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Details / Remarks (Kaha Kharch / Notes)</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Details / Remarks</label>
                 <textarea
                   rows="2"
                   value={txnForm.description}
                   onChange={(e) => setTxnForm({ ...txnForm, description: e.target.value })}
-                  placeholder={txnModalType === 'EXPENSE' ? 'e.g. Auto bhada for delivering Class 1-5 bundles' : 'e.g. Advance cash given to bundle employee'}
+                  placeholder={txnModalType === 'EXPENSE' ? 'e.g. Transport fare for delivering Class 1-5 bundles' : 'e.g. Advance cash given to bundle employee'}
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none"
                 />
               </div>

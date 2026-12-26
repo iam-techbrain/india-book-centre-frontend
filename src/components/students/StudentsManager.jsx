@@ -1976,7 +1976,7 @@ export default function StudentsManager() {
 
                           {/* Inputs group with comfortable py-1 height */}
                           <div className="space-y-1 flex-1 pt-1">
-                            {/* 2. Pahle Concession */}
+                            {/* 2. Concession */}
                             <div className="flex items-center gap-1.5">
                               <label className="text-[10px] font-bold text-amber-800 w-11 shrink-0 select-none">
                                 Conc:
@@ -2000,7 +2000,7 @@ export default function StudentsManager() {
                               </div>
                             </div>
 
-                            {/* 3. Uske neache Paid */}
+                            {/* 3. Paid */}
                             <div className="flex items-center gap-1.5">
                               <label className="text-[10px] font-bold text-emerald-800 w-11 shrink-0 select-none">
                                 Paid:

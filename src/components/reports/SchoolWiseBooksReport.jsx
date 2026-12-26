@@ -264,9 +264,9 @@ export default function SchoolWiseBooksReport({
       'Paid Amount (INR)',
       'Due Amount (INR)',
       'Payment Status',
-      'Issued Items (Liya)',
-      'Pending Items (Dena Baki)',
-      'Declined Items (Nahi Liya)'
+      'Issued Items',
+      'Pending Items',
+      'Declined Items'
     ];
     const rows = [];
     for (const b of bundleReports) {

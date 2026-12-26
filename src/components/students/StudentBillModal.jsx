@@ -656,7 +656,7 @@ export default function StudentBillModal({ student, onClose }) {
         {/* Live Bill Preview Area */}
         <div className="p-5 overflow-y-auto flex-1 bg-slate-100/80 flex justify-center">
           {isThermal ? (
-            /* Bijli-Bill / POS Thermal Roll Receipt Live Preview */
+            /* POS Thermal Roll Receipt Live Preview */
             <div className={`bg-white border border-slate-300 shadow-md p-4 font-mono text-slate-900 h-fit ${
               reportSize === '58mm' ? 'w-[250px] text-[10px]' : 'w-[330px] text-[11px]'
             }`}>
