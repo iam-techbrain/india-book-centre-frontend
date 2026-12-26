@@ -126,6 +126,9 @@ export default function App() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const isFetching = useIsFetching();
+  const isMutating = useIsMutating();
+  const isGlobalBusy = isFetching > 0 || isMutating > 0;
 
   // Check saved authentication on mount
   useEffect(() => {
@@ -264,10 +267,6 @@ export default function App() {
     }
     return <DashboardOverview onNavigate={(view) => navigateTo(view)} />;
   };
-
-  const isFetching = useIsFetching();
-  const isMutating = useIsMutating();
-  const isGlobalBusy = isFetching > 0 || isMutating > 0;
 
   return (
     <div className="h-screen w-screen flex overflow-hidden bg-slate-100 relative">
