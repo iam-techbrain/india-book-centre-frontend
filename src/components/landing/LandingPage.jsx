@@ -174,19 +174,19 @@ export default function LandingPage({ onOpenLogin, onGoToDashboard, isLoggedIn }
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+    <div className="min-h-screen bg-slate-50 flex flex-col font-sans overflow-x-hidden">
       {/* Hero Section */}
-      <section className="relative overflow-hidden pt-16 pb-20 lg:pt-24 lg:pb-28 bg-gradient-to-b from-white via-blue-50/20 to-slate-100 border-b border-slate-200">
+      <section className="relative overflow-hidden pt-10 pb-14 sm:pt-16 sm:pb-20 lg:pt-24 lg:pb-28 bg-gradient-to-b from-white via-blue-50/20 to-slate-100 border-b border-slate-200">
         <div className="absolute inset-0 bg-grid-slate-100 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.7))] -z-10" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold mb-6 shadow-2xs animate-in fade-in slide-in-from-bottom-2">
-            <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-            <span>Dedicated Multi-School Book Allocation, Kit Packaging & Billing Platform</span>
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[11px] sm:text-xs font-bold mb-5 sm:mb-6 shadow-2xs animate-in fade-in slide-in-from-bottom-2 max-w-full">
+            <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+            <span className="truncate sm:whitespace-normal">Multi-School Book Allocation, Kit Packaging &amp; Billing</span>
           </div>
 
           {/* Heading */}
-          <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-slate-900 max-w-5xl mx-auto leading-tight sm:leading-none">
+          <h1 className="text-2xl sm:text-5xl lg:text-6xl font-black tracking-tight text-slate-900 max-w-5xl mx-auto leading-snug sm:leading-tight lg:leading-none">
             End-to-End School Book Distribution & Student Fee Management for{' '}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700">
               {APP_NAME}
@@ -226,11 +226,11 @@ export default function LandingPage({ onOpenLogin, onGoToDashboard, isLoggedIn }
           </div>
 
           {/* Key Metrics Banner */}
-          <div className="mt-14 grid grid-cols-2 md:grid-cols-4 gap-3.5 max-w-4xl mx-auto">
+          <div className="mt-10 sm:mt-14 grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3.5 max-w-4xl mx-auto">
             {stats.map((st, i) => (
-              <div key={i} className="p-4 rounded-xl bg-white/90 backdrop-blur border border-slate-200/90 shadow-2xs text-center transition hover:border-blue-300">
-                <div className="text-xl sm:text-2xl font-black text-slate-900">{st.value}</div>
-                <div className="text-xs font-bold text-slate-700 mt-0.5">{st.label}</div>
+              <div key={i} className="p-3 sm:p-4 rounded-xl bg-white/90 backdrop-blur border border-slate-200/90 shadow-2xs text-center transition hover:border-blue-300">
+                <div className="text-base sm:text-2xl font-black text-slate-900">{st.value}</div>
+                <div className="text-[11px] sm:text-xs font-bold text-slate-700 mt-0.5">{st.label}</div>
                 <div className="text-[10px] text-slate-500 mt-0.5">{st.desc}</div>
               </div>
             ))}
@@ -254,14 +254,14 @@ export default function LandingPage({ onOpenLogin, onGoToDashboard, isLoggedIn }
           {/* High-fidelity Cockpit Mockup */}
           <div className="p-4 sm:p-6 rounded-2xl bg-slate-100/80 border border-slate-200 shadow-xl max-w-6xl mx-auto space-y-4">
             {/* Window bar */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 text-xs text-slate-500 font-semibold">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-red-400" />
-                <div className="w-3 h-3 rounded-full bg-amber-400" />
-                <div className="w-3 h-3 rounded-full bg-emerald-400" />
-                <span className="ml-2 font-mono text-[11px] text-slate-700">Class 1 • All Sections Roster • NCERT Prescribed</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 text-xs text-slate-500 font-semibold">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-red-400 shrink-0" />
+                <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-amber-400 shrink-0" />
+                <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-emerald-400 shrink-0" />
+                <span className="ml-1 sm:ml-2 font-mono text-[10px] sm:text-[11px] text-slate-700 truncate">Class 1 &bull; All Sections Roster &bull; NCERT</span>
               </div>
-              <span className="bg-white px-2.5 py-1 rounded-full border border-slate-200 text-[11px] font-bold text-slate-700">
+              <span className="bg-white px-2.5 py-1 rounded-full border border-slate-200 text-[10px] sm:text-[11px] font-bold text-slate-700 truncate max-w-full">
                 Active School: Trinity Global School (TGS)
               </span>
             </div>
@@ -297,7 +297,7 @@ export default function LandingPage({ onOpenLogin, onGoToDashboard, isLoggedIn }
               </div>
 
               {/* Card 2: Books Checklist */}
-              <div className="flex-1 min-w-[300px] p-3 rounded-xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between">
+              <div className="w-full flex-1 min-w-0 p-3 rounded-xl bg-white border border-slate-200 shadow-2xs flex flex-col justify-between">
                 <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 text-[10px]">
                   <span className="font-bold text-slate-600">Selected: <strong className="text-blue-600 font-extrabold">3 / 3</strong> Items</span>
                   <div className="flex items-center gap-2">

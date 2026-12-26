@@ -46,16 +46,16 @@ export default function Navbar({ onOpenLogin, isLoggedIn, onGoToDashboard }) {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
         {/* Brand */}
-        <div className="flex items-center space-x-3 cursor-pointer" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-            <BookOpen className="w-5 h-5" />
+        <div className="flex items-center space-x-2.5 sm:space-x-3 cursor-pointer min-w-0" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 shrink-0">
+            <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
-          <div>
-            <span className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 flex items-center gap-1.5">
-              {APP_NAME}
-              <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200/60">
+          <div className="min-w-0">
+            <span className="text-sm sm:text-xl font-bold tracking-tight text-slate-900 flex items-center gap-1.5 truncate">
+              <span className="truncate">{APP_NAME}</span>
+              <span className="text-[9px] sm:text-[10px] uppercase font-bold tracking-wider px-1.5 sm:px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200/60 shrink-0">
                 LMS
               </span>
             </span>
@@ -72,12 +72,12 @@ export default function Navbar({ onOpenLogin, isLoggedIn, onGoToDashboard }) {
         </nav>
 
         {/* Action Button & Mobile Hamburger */}
-        <div className="flex items-center space-x-2 sm:space-x-3">
-          {/* PWA Install App Button */}
+        <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
+          {/* PWA Install App Button (hidden on tiny screens; available in mobile menu) */}
           {!isInstalled && (
             <button
               onClick={handleInstallClick}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-xs transition active:scale-95 cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-xs transition active:scale-95 cursor-pointer"
               title={`Install ${APP_NAME} on your PC or Phone`}
             >
               <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
