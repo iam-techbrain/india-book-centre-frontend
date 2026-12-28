@@ -2,31 +2,124 @@
 
 :root {
   --background: 0 0% 100%;
-  --foreground: 222.2 84% 4.9%;
+  --foreground: 240 10% 3.9%;
   --card: 0 0% 100%;
-  --card-foreground: 222.2 84% 4.9%;
+  --card-foreground: 240 10% 3.9%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222.2 84% 4.9%;
-  --primary: 221.2 83.2% 53.3%;
-  --primary-foreground: 210 40% 98%;
-  --secondary: 210 40% 96.1%;
-  --secondary-foreground: 222.2 47.4% 11.2%;
-  --muted: 210 40% 96.1%;
-  --muted-foreground: 215.4 16.3% 46.9%;
-  --accent: 210 40% 96.1%;
-  --accent-foreground: 222.2 47.4% 11.2%;
+  --popover-foreground: 240 10% 3.9%;
+  --primary: 240 5.9% 10%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 240 4.8% 95.9%;
+  --secondary-foreground: 240 5.9% 10%;
+  --muted: 240 4.8% 95.9%;
+  --muted-foreground: 240 3.8% 46.1%;
+  --accent: 240 4.8% 95.9%;
+  --accent-foreground: 240 5.9% 10%;
   --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 40% 98%;
-  --border: 214.3 31.8% 91.4%;
-  --input: 214.3 31.8% 91.4%;
-  --ring: 221.2 83.2% 53.3%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 5.9% 90%;
+  --input: 240 5.9% 90%;
+  --ring: 240 5.9% 10%;
   --radius: 0.5rem;
 }
 
 body {
   font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: #fafafa;
+  color: #09090b;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Unified Shadcn Primary Buttons across all modules */
+button.bg-blue-600,
+button.bg-indigo-600 {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+}
+button.bg-blue-600:hover,
+button.bg-indigo-600:hover {
+  background-color: #1e293b !important;
+}
+
+html.dark button.bg-blue-600,
+html.dark button.bg-indigo-600 {
+  background-color: #fafafa !important;
+  color: #09090b !important;
+}
+html.dark button.bg-blue-600:hover,
+html.dark button.bg-indigo-600:hover {
+  background-color: #e4e4e7 !important;
+}
+
+/* Shadcn Dark (Black) Theme */
+html.dark body {
+  background-color: #09090b;
+  color: #fafafa;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95 {
+  background-color: #18181b !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/50,
+html.dark .bg-slate-50\/80 {
+  background-color: #09090b !important;
+}
+
+html.dark .bg-slate-100 {
+  background-color: #27272a !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #fafafa !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #d4d4d8 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #a1a1aa !important;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-100 {
+  border-color: #27272a !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #18181b !important;
+  color: #fafafa !important;
+  border-color: #27272a !important;
+}
+
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-50:hover {
+  background-color: #27272a !important;
+}
+
+html.dark .bg-slate-900 {
+  background-color: #fafafa !important;
+  color: #09090b !important;
+}
+
+html.dark .bg-slate-900 .text-white,
+html.dark .bg-slate-900 svg {
+  color: #09090b !important;
+}
+
+html.dark .hover\:bg-slate-800:hover {
+  background-color: #e4e4e7 !important;
 }
 
 /* Custom scrollbar */
@@ -35,14 +128,21 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #f4f4f5;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #d4d4d8;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #a1a1aa;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #09090b;
+}
+html.dark ::-webkit-scrollbar-thumb {
+  background: #27272a;
 }
 
 @keyframes topLoaderSlide {

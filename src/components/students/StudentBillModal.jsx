@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Printer, Receipt, X, Settings2, GripVertical, RotateCcw } from 'lucide-react';
-import { APP_NAME } from '../../config/appConfig';
+import { APP_NAME, useAppBranding } from '../../config/appConfig';
 
 const REPORT_SIZES = [
   { id: 'A4', label: 'A4 Standard Invoice' },
@@ -10,11 +10,12 @@ const REPORT_SIZES = [
 
 const SHOP_SETTINGS_KEY = 'ibh_bill_shop_settings';
 const REPORT_SIZE_KEY = 'ibh_bill_report_size';
-const BILL_COLUMNS_KEY = 'ibh_bill_columns_v1';
+const BILL_COLUMNS_KEY = 'ibh_bill_columns_v2';
 
 const DEFAULT_BILL_COLUMNS = [
   { id: 'sl', label: 'S.No.', thermalLabel: '#', visible: true },
-  { id: 'name', label: 'Particulars', thermalLabel: 'ITEM', visible: true },
+  { id: 'short_name', label: 'Short Name', thermalLabel: 'ITEM', visible: true },
+  { id: 'name', label: 'Full Name', thermalLabel: 'FULL', visible: false },
   { id: 'price', label: 'Price', thermalLabel: 'RATE', visible: true },
   { id: 'qty', label: 'Qty', thermalLabel: 'Q', visible: true },
   { id: 'gst', label: 'GST', thermalLabel: 'GST', visible: true },
@@ -44,7 +45,7 @@ function loadBillColumns() {
 }
 
 function loadShopSettings() {
-  const defaultBrand = APP_NAME && APP_NAME !== 'N/A' ? APP_NAME : 'INDIA BOOK CENTRE';
+  const defaultBrand = APP_NAME && APP_NAME !== 'N/A' ? APP_NAME : 'Book Distribute Management';
   try {
     const raw = localStorage.getItem(SHOP_SETTINGS_KEY);
     if (raw) {
@@ -69,11 +70,26 @@ function loadShopSettings() {
 
 // Student Tax Invoice & Thermal Receipt Modal supporting A4 and 80mm/58mm POS roll formats
 export default function StudentBillModal({ student, onClose }) {
+  const { appName, shopAddress, shopPhone, shopGst } = useAppBranding();
   const [reportSize, setReportSize] = useState(() => {
     return localStorage.getItem(REPORT_SIZE_KEY) || '80mm';
   });
-  const [shopInfo, setShopInfo] = useState(loadShopSettings);
+  const [shopInfo, setShopInfo] = useState(() => ({
+    shopName: appName || APP_NAME,
+    address: shopAddress || '',
+    phone: shopPhone || '',
+    gstNo: shopGst || ''
+  }));
   const [isEditingShop, setIsEditingShop] = useState(false);
+
+  useEffect(() => {
+    setShopInfo({
+      shopName: appName || APP_NAME,
+      address: shopAddress || '',
+      phone: shopPhone || '',
+      gstNo: shopGst || ''
+    });
+  }, [appName, shopAddress, shopPhone, shopGst]);
   const [columns, setColumns] = useState(loadBillColumns);
   const [dragColId, setDragColId] = useState(null);
   const [itemOrder, setItemOrder] = useState([]);
@@ -137,7 +153,8 @@ export default function StudentBillModal({ student, onClose }) {
   const concession = Math.max(0, parseFloat(student.concession) || 0);
   const netPayable = Math.max(0, grandTotal - concession);
   const paidAmount = Math.max(0, parseFloat(student.paid_amount) || 0);
-  const dueAmount = Math.max(0, netPayable - paidAmount);
+  const dueAmount = Math.max(0, Math.round((netPayable - paidAmount) * 100) / 100);
+  const refundAmount = Math.max(0, Math.round((paidAmount - netPayable) * 100) / 100);
 
   let paymentStatus = 'UNPAID';
   if (dueAmount === 0 && netPayable > 0) paymentStatus = 'PAID';
@@ -188,6 +205,9 @@ export default function StudentBillModal({ student, onClose }) {
       ];
 
   const visibleColumns = columns.filter((c) => c.visible);
+  const labelColId = visibleColumns.some((c) => c.id === 'short_name')
+    ? 'short_name'
+    : (visibleColumns.some((c) => c.id === 'name') ? 'name' : null);
 
   const toggleColumnVisibility = (colId) => {
     setColumns((prev) => {
@@ -255,7 +275,7 @@ export default function StudentBillModal({ student, onClose }) {
       const colSpanCount = Math.max(1, visibleColumns.length);
       const headerHtml = visibleColumns.map((col) => {
         if (col.id === 'sl') return '<th style="width:48px;">SL.NO.</th>';
-        if (col.id === 'name') return '<th style="text-align:left;">PARTICULARS</th>';
+        if (col.id === 'short_name' || col.id === 'name') return '<th style="text-align:left;">ITEM / NAME</th>';
         if (col.id === 'price') return '<th style="width:72px;">Price</th>';
         if (col.id === 'qty') return '<th style="width:48px;">QTY</th>';
         if (col.id === 'gst') return '<th style="width:52px;">GST</th>';
@@ -268,7 +288,7 @@ export default function StudentBillModal({ student, onClose }) {
         : orderedRows.map((row) => {
             if (row.isSubtotalRow) {
               const subCells = visibleColumns.map((col) => {
-                if (col.id === 'name') return `<td style="text-align:center;font-weight:bold;">${esc(row.label)}</td>`;
+                if (col.id === labelColId) return `<td style="text-align:center;font-weight:bold;">${esc(row.label)}</td>`;
                 if (col.id === 'amount') return `<td style="text-align:right;font-weight:bold;">${row.amount.toFixed(2)}</td>`;
                 return '<td></td>';
               }).join('');
@@ -283,10 +303,16 @@ export default function StudentBillModal({ student, onClose }) {
             const strikeStyle = row._isNotTaken ? 'text-decoration:line-through;color:#64748b;' : '';
             const cellsHtml = visibleColumns.map((col) => {
               if (col.id === 'sl') return `<td style="text-align:center;${strikeStyle}">${row.sl}</td>`;
+              if (col.id === 'short_name') {
+                return `<td>
+                  <div style="${strikeStyle}">${esc(row.short_name || row.name)}</div>
+                  ${labelColId === 'short_name' ? `<div style="font-size:10px;font-weight:bold;color:${statusColor};text-decoration:none;">${statusLabel}</div>` : ''}
+                </td>`;
+              }
               if (col.id === 'name') {
                 return `<td>
                   <div style="${strikeStyle}">${esc(row.name)}</div>
-                  <div style="font-size:10px;font-weight:bold;color:${statusColor};text-decoration:none;">${statusLabel}</div>
+                  ${labelColId === 'name' ? `<div style="font-size:10px;font-weight:bold;color:${statusColor};text-decoration:none;">${statusLabel}</div>` : ''}
                 </td>`;
               }
               if (col.id === 'price') return `<td style="text-align:right;${strikeStyle}">${price.toFixed(2)}</td>`;
@@ -299,7 +325,7 @@ export default function StudentBillModal({ student, onClose }) {
           }).join('');
 
       const grandCells = visibleColumns.map((col) => {
-        if (col.id === 'name') return '<td style="text-align:center;">Grand Total</td>';
+        if (col.id === labelColId) return '<td style="text-align:center;">Grand Total</td>';
         if (col.id === 'amount') return `<td style="text-align:right;">${grandTotal.toFixed(2)}</td>`;
         return '<td></td>';
       }).join('');
@@ -373,6 +399,7 @@ export default function StudentBillModal({ student, onClose }) {
                 <div class="fee-line" style="font-weight:bold;"><span>Net Payable:</span><span>₹${netPayable.toFixed(2)}</span></div>
                 <div class="fee-line"><span>Paid Amount:</span><span>₹${paidAmount.toFixed(2)}</span></div>
                 <div class="fee-line" style="font-weight:bold;"><span>Due Balance:</span><span>₹${dueAmount.toFixed(2)}</span></div>
+                ${refundAmount > 0 ? `<div class="fee-line" style="font-weight:bold;color:#b45309;border-top:1px dashed #94a3b8;padding-top:3px;margin-top:3px;"><span>Refundable Amount:</span><span>₹${refundAmount.toFixed(2)}</span></div>` : ''}
               </div>
             </div>
 
@@ -387,7 +414,7 @@ export default function StudentBillModal({ student, onClose }) {
       const colSpanCount = Math.max(1, visibleColumns.length);
       const tHeaderHtml = visibleColumns.map((col) => {
         if (col.id === 'sl') return '<th style="width:20px;">#</th>';
-        if (col.id === 'name') return '<th>ITEM</th>';
+        if (col.id === 'short_name' || col.id === 'name') return '<th>ITEM / NAME</th>';
         if (col.id === 'price') return '<th style="text-align:right;">RATE</th>';
         if (col.id === 'qty') return '<th style="width:24px;text-align:center;">Q</th>';
         if (col.id === 'gst') return '<th style="text-align:center;">GST</th>';
@@ -400,7 +427,7 @@ export default function StudentBillModal({ student, onClose }) {
         : orderedRows.map((row) => {
             if (row.isSubtotalRow) {
               const subCells = visibleColumns.map((col) => {
-                if (col.id === 'name') return `<td>${esc(row.label)}</td>`;
+                if (col.id === labelColId) return `<td>${esc(row.label)}</td>`;
                 if (col.id === 'amount') return `<td style="text-align:right;">${row.amount.toFixed(2)}</td>`;
                 return '<td></td>';
               }).join('');
@@ -414,10 +441,16 @@ export default function StudentBillModal({ student, onClose }) {
             const strikeStyle = row._isNotTaken ? 'text-decoration:line-through;color:#555;' : '';
             const tCells = visibleColumns.map((col) => {
               if (col.id === 'sl') return `<td style="vertical-align:top;${strikeStyle}">${row.sl}.</td>`;
+              if (col.id === 'short_name') {
+                return `<td>
+                  <div style="${strikeStyle}">${esc(row.short_name || row.name)}</div>
+                  ${labelColId === 'short_name' ? `<div style="font-size:${isNarrow ? '9px' : '10px'};color:#333;text-decoration:none;">@${price.toFixed(2)}${gstLabel} [${statusShort}]</div>` : ''}
+                </td>`;
+              }
               if (col.id === 'name') {
                 return `<td>
                   <div style="${strikeStyle}">${esc(row.name)}</div>
-                  <div style="font-size:${isNarrow ? '9px' : '10px'};color:#333;text-decoration:none;">@${price.toFixed(2)}${gstLabel} [${statusShort}]</div>
+                  ${labelColId === 'name' ? `<div style="font-size:${isNarrow ? '9px' : '10px'};color:#333;text-decoration:none;">@${price.toFixed(2)}${gstLabel} [${statusShort}]</div>` : ''}
                 </td>`;
               }
               if (col.id === 'price') return `<td style="text-align:right;vertical-align:top;${strikeStyle}">${price.toFixed(2)}</td>`;
@@ -484,6 +517,7 @@ export default function StudentBillModal({ student, onClose }) {
             <div class="kv bold"><span>NET PAYABLE</span><span>₹${netPayable.toFixed(2)}</span></div>
             <div class="kv"><span>PAID</span><span>₹${paidAmount.toFixed(2)}</span></div>
             <div class="kv bold"><span>DUE BALANCE</span><span>₹${dueAmount.toFixed(2)}</span></div>
+            ${refundAmount > 0 ? `<div class="kv bold"><span>REFUNDABLE</span><span>₹${refundAmount.toFixed(2)}</span></div>` : ''}
             <div class="dash"></div>
             <div class="center bold">STATUS: ${esc(paymentStatus)} | MODE: ${esc(paymentMode)}</div>
             ${transactionNo ? `<div class="center">TXN NO: ${esc(transactionNo)}</div>` : ''}
@@ -712,7 +746,7 @@ export default function StudentBillModal({ student, onClose }) {
                                 key={`sub-t-${col.id}`}
                                 className={`py-1 ${col.id === 'amount' ? 'text-right' : ''}`}
                               >
-                                {col.id === 'name' ? row.label : col.id === 'amount' ? row.amount.toFixed(2) : ''}
+                                {col.id === labelColId ? row.label : col.id === 'amount' ? row.amount.toFixed(2) : ''}
                               </td>
                             ))}
                           </tr>
@@ -738,13 +772,27 @@ export default function StudentBillModal({ student, onClose }) {
                         >
                           {visibleColumns.map((col) => {
                             if (col.id === 'sl') return <td key="sl" className="py-1 align-top">{row.sl}.</td>;
+                            if (col.id === 'short_name') {
+                              return (
+                                <td key="short_name" className="py-1 pr-1">
+                                  <div className={strikeCls}>{row.short_name || row.name}</div>
+                                  {labelColId === 'short_name' && (
+                                    <div className="text-[9px] text-slate-500 no-underline">
+                                      @{price.toFixed(2)}{gstLabel} &bull; <span className="font-bold">{statusShort}</span>
+                                    </div>
+                                  )}
+                                </td>
+                              );
+                            }
                             if (col.id === 'name') {
                               return (
                                 <td key="name" className="py-1 pr-1">
                                   <div className={strikeCls}>{row.name}</div>
-                                  <div className="text-[9px] text-slate-500 no-underline">
-                                    @{price.toFixed(2)}{gstLabel} &bull; <span className="font-bold">{statusShort}</span>
-                                  </div>
+                                  {labelColId === 'name' && (
+                                    <div className="text-[9px] text-slate-500 no-underline">
+                                      @{price.toFixed(2)}{gstLabel} &bull; <span className="font-bold">{statusShort}</span>
+                                    </div>
+                                  )}
                                 </td>
                               );
                             }
@@ -786,6 +834,12 @@ export default function StudentBillModal({ student, onClose }) {
                   <span>DUE BALANCE</span>
                   <span>₹{dueAmount.toFixed(2)}</span>
                 </div>
+                {refundAmount > 0 && (
+                  <div className="flex justify-between font-extrabold text-amber-700 border-t border-dashed border-amber-400 pt-1 mt-1">
+                    <span>REFUNDABLE</span>
+                    <span>₹{refundAmount.toFixed(2)}</span>
+                  </div>
+                )}
               </div>
 
               <div className="border-t border-dashed border-slate-500 my-2" />
@@ -826,14 +880,14 @@ export default function StudentBillModal({ student, onClose }) {
                           key={`th-a4-${col.id}`}
                           className={`border border-slate-800 py-1.5 px-2 ${
                             col.id === 'sl' ? 'text-center w-14' :
-                            col.id === 'name' ? 'text-left' :
+                            col.id === 'short_name' || col.id === 'name' ? 'text-left' :
                             col.id === 'price' ? 'text-right w-20' :
                             col.id === 'qty' ? 'text-center w-14' :
                             col.id === 'gst' ? 'text-center w-16' :
                             'text-right w-24'
                           }`}
                         >
-                          {col.id === 'sl' ? 'SL.NO.' : col.id === 'name' ? 'PARTICULARS' : col.label.toUpperCase()}
+                          {col.id === 'sl' ? 'SL.NO.' : (col.id === 'short_name' || col.id === 'name') ? 'ITEM / NAME' : col.label.toUpperCase()}
                         </th>
                       ))}
                     </tr>
@@ -854,10 +908,10 @@ export default function StudentBillModal({ student, onClose }) {
                                 <td
                                   key={`a4-sub-${col.id}`}
                                   className={`border border-slate-800 py-1 px-2 ${
-                                    col.id === 'name' ? 'text-center' : col.id === 'amount' ? 'text-right font-mono' : ''
+                                    col.id === labelColId ? 'text-center' : col.id === 'amount' ? 'text-right font-mono' : ''
                                   }`}
                                 >
-                                  {col.id === 'name' ? row.label : col.id === 'amount' ? row.amount.toFixed(2) : ''}
+                                  {col.id === labelColId ? row.label : col.id === 'amount' ? row.amount.toFixed(2) : ''}
                                 </td>
                               ))}
                             </tr>
@@ -886,11 +940,19 @@ export default function StudentBillModal({ student, onClose }) {
                           >
                             {visibleColumns.map((col) => {
                               if (col.id === 'sl') return <td key="sl" className="border border-slate-800 py-1 px-2 text-center">{row.sl}</td>;
+                              if (col.id === 'short_name') {
+                                return (
+                                  <td key="short_name" className="border border-slate-800 py-1 px-2">
+                                    <div className={row._isNotTaken ? 'line-through' : ''}>{row.short_name || row.name}</div>
+                                    {labelColId === 'short_name' && <div className={`text-[10px] font-bold ${statusCls}`}>{statusLabel}</div>}
+                                  </td>
+                                );
+                              }
                               if (col.id === 'name') {
                                 return (
                                   <td key="name" className="border border-slate-800 py-1 px-2">
                                     <div className={row._isNotTaken ? 'line-through' : ''}>{row.name}</div>
-                                    <div className={`text-[10px] font-bold ${statusCls}`}>{statusLabel}</div>
+                                    {labelColId === 'name' && <div className={`text-[10px] font-bold ${statusCls}`}>{statusLabel}</div>}
                                   </td>
                                 );
                               }
@@ -909,10 +971,10 @@ export default function StudentBillModal({ student, onClose }) {
                         <td
                           key={`grand-${col.id}`}
                           className={`border border-slate-800 py-1.5 px-2 ${
-                            col.id === 'name' ? 'text-center' : col.id === 'amount' ? 'text-right font-mono' : ''
+                            col.id === labelColId ? 'text-center' : col.id === 'amount' ? 'text-right font-mono' : ''
                           }`}
                         >
-                          {col.id === 'name' ? 'Grand Total' : col.id === 'amount' ? grandTotal.toFixed(2) : ''}
+                          {col.id === labelColId ? 'Grand Total' : col.id === 'amount' ? grandTotal.toFixed(2) : ''}
                         </td>
                       ))}
                     </tr>
@@ -951,6 +1013,12 @@ export default function StudentBillModal({ student, onClose }) {
                     <span>Due Balance:</span>
                     <span className="font-mono">₹{dueAmount.toFixed(2)}</span>
                   </div>
+                  {refundAmount > 0 && (
+                    <div className="flex justify-between font-extrabold text-amber-700 border-t border-dashed border-amber-300 pt-1 mt-1">
+                      <span>Refundable Amount:</span>
+                      <span className="font-mono">₹{refundAmount.toFixed(2)}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

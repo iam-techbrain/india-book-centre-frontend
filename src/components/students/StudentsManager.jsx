@@ -34,33 +34,51 @@ const PAYMENT_MODES = [
   { value: 'CHEQUE', label: 'Cheque' }
 ];
 
-export default function StudentsManager() {
+export default function StudentsManager({
+  initialTab = 'checklist',
+  initialSchoolId = '',
+  embedded = false
+}) {
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState('checklist');
+  const [activeTab, setActiveTab] = useState(initialTab || 'checklist');
 
   // School-Wise Student List Filters
-  const [listSchoolId, setListSchoolId] = useState('ALL');
+  const [listSchoolId, setListSchoolId] = useState(initialSchoolId ? String(initialSchoolId) : 'ALL');
   const [listClassId, setListClassId] = useState('');
   const [listSectionId, setListSectionId] = useState('');
   const [listPaymentStatus, setListPaymentStatus] = useState('');
   const [listSearch, setListSearch] = useState('');
 
   // Active form filter selections
-  const [schoolId, setSchoolId] = useState('');
+  const [schoolId, setSchoolId] = useState(initialSchoolId ? String(initialSchoolId) : '');
   const [classId, setClassId] = useState(1);
   const [sectionId, setSectionId] = useState('');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [hasSearched, setHasSearched] = useState(false);
+  const [hasSearched, setHasSearched] = useState(Boolean(initialSchoolId));
 
   // Applied filters triggered explicitly by the Search button
   const [appliedFilters, setAppliedFilters] = useState({
-    schoolId: '',
+    schoolId: initialSchoolId ? String(initialSchoolId) : '',
     classId: 1,
     sectionId: '',
     paymentStatus: ''
   });
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (initialSchoolId) {
+      const sid = String(initialSchoolId);
+      setSchoolId(sid);
+      setListSchoolId(sid);
+      setHasSearched(true);
+      setAppliedFilters((prev) => ({ ...prev, schoolId: sid }));
+    }
+  }, [initialSchoolId]);
 
   // Debounced auto-save timers & saving indicator state per student
   const saveTimeoutsRef = useRef({});
@@ -1122,9 +1140,10 @@ export default function StudentsManager() {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className={embedded ? 'space-y-4' : 'w-full space-y-5'}>
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {!embedded && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
             <GraduationCap className="w-6 h-6 text-blue-600" />
@@ -1196,34 +1215,37 @@ export default function StudentsManager() {
           </button>
         </div>
       </div>
+      )}
 
       {/* View Switcher Tabs: Class Checklist vs School-Wise Student List */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200">
-        <button
-          type="button"
-          onClick={() => setActiveTab('checklist')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition ${
-            activeTab === 'checklist'
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <BookOpen className="w-4 h-4" />
-          <span>Class Checklist &amp; Fee Entry</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('school-list')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition ${
-            activeTab === 'school-list'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <List className="w-4 h-4" />
-          <span>School-Wise Student List</span>
-        </button>
-      </div>
+      {!embedded && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200">
+          <button
+            type="button"
+            onClick={() => setActiveTab('checklist')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition ${
+              activeTab === 'checklist'
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Class Checklist &amp; Fee Entry</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('school-list')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition ${
+              activeTab === 'school-list'
+                ? 'border-indigo-600 text-indigo-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <List className="w-4 h-4" />
+            <span>School-Wise Student List</span>
+          </button>
+        </div>
+      )}
 
       {/* Notifications */}
       {successMsg && (
@@ -1298,18 +1320,20 @@ export default function StudentsManager() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                <select
-                  value={listSchoolId}
-                  onChange={(e) => setListSchoolId(e.target.value)}
-                  className="px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 text-indigo-900 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-                >
-                  {!(loggedUser && loggedUser.role !== 'admin' && loggedUser.assigned_school_id) && (
-                    <option value="ALL">All Schools</option>
-                  )}
-                  {schools.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-                  ))}
-                </select>
+                {!(embedded && initialSchoolId) && (
+                  <select
+                    value={listSchoolId}
+                    onChange={(e) => setListSchoolId(e.target.value)}
+                    className="px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 text-indigo-900 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    {!(loggedUser && loggedUser.role !== 'admin' && loggedUser.assigned_school_id) && (
+                      <option value="ALL">All Schools</option>
+                    )}
+                    {schools.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+                    ))}
+                  </select>
+                )}
 
                 <select
                   value={listClassId}
@@ -1510,26 +1534,28 @@ export default function StudentsManager() {
       <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
         {/* Row 1: Dropdown Filters & Search Button */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-12 gap-3 items-end">
-          {/* School Selector */}
-          <div className="sm:col-span-2 md:col-span-2 lg:col-span-4">
-            <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-              Select School
-            </label>
-            <select
-              value={schoolId}
-              onChange={(e) => setSchoolId(parseInt(e.target.value))}
-              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-800 font-semibold outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {schools.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* School Selector (hidden when already opened inside a specific school) */}
+          {!(embedded && initialSchoolId) && (
+            <div className="sm:col-span-2 md:col-span-2 lg:col-span-4">
+              <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                Select School
+              </label>
+              <select
+                value={schoolId}
+                onChange={(e) => setSchoolId(parseInt(e.target.value))}
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-800 font-semibold outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                {schools.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Class Selector */}
-          <div className="sm:col-span-1 md:col-span-1 lg:col-span-3">
+          <div className={embedded && initialSchoolId ? 'sm:col-span-1 md:col-span-1 lg:col-span-4' : 'sm:col-span-1 md:col-span-1 lg:col-span-3'}>
             <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
               Class Grade
             </label>
@@ -1549,7 +1575,7 @@ export default function StudentsManager() {
           </div>
 
           {/* Section Selector */}
-          <div className="sm:col-span-1 md:col-span-1 lg:col-span-2">
+          <div className={embedded && initialSchoolId ? 'sm:col-span-1 md:col-span-1 lg:col-span-3' : 'sm:col-span-1 md:col-span-1 lg:col-span-2'}>
             <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
               Section
             </label>
@@ -1567,7 +1593,7 @@ export default function StudentsManager() {
           </div>
 
           {/* Payment Status Filter */}
-          <div className="sm:col-span-1 md:col-span-1 lg:col-span-2">
+          <div className={embedded && initialSchoolId ? 'sm:col-span-1 md:col-span-1 lg:col-span-3' : 'sm:col-span-1 md:col-span-1 lg:col-span-2'}>
             <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
               Payment Status
             </label>
@@ -1584,7 +1610,7 @@ export default function StudentsManager() {
           </div>
 
           {/* Search Action Button */}
-          <div className="sm:col-span-1 md:col-span-1 lg:col-span-1 flex items-end">
+          <div className={embedded && initialSchoolId ? 'sm:col-span-1 md:col-span-1 lg:col-span-2 flex items-end' : 'sm:col-span-1 md:col-span-1 lg:col-span-1 flex items-end'}>
             <button
               type="button"
               onClick={handleApplyFilter}
@@ -1597,8 +1623,8 @@ export default function StudentsManager() {
           </div>
         </div>
 
-        {/* Auto-detected Board & Curriculum Pill */}
-        {currentSchool && (
+        {/* Auto-detected Board & Curriculum Pill (shown in standalone mode) */}
+        {!(embedded && initialSchoolId) && currentSchool && (
           <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-gradient-to-r from-blue-50/90 via-indigo-50/80 to-purple-50/70 border border-blue-200/80 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-extrabold text-blue-900 flex items-center gap-1.5">

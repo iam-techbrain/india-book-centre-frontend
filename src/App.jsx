@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useIsFetching, useIsMutating } from '@tanstack/react-query';
+import { useIsFetching, useIsMutating, useQuery } from '@tanstack/react-query';
+import { settingsAPI } from './services/api';
+import { APP_NAME, LANDING_APP_NAME, setRuntimeAppBranding, useAppBranding } from './config/appConfig';
 import Navbar from './components/layout/Navbar';
 import LandingPage from './components/landing/LandingPage';
 import LoginModal from './components/auth/LoginModal';
@@ -11,7 +13,9 @@ import BooksManager from './components/books/BooksManager';
 import SchoolsManager from './components/schools/SchoolsManager';
 import StudentsManager from './components/students/StudentsManager';
 import UsersManager from './components/users/UsersManager';
-import { APP_NAME } from './config/appConfig';
+import AppSettingsManager from './components/settings/AppSettingsManager';
+import SchoolWiseBooksReport from './components/reports/SchoolWiseBooksReport';
+import UniversalReports from './components/reports/UniversalReports';
 
 // Canonical route mapping between view IDs and clean URLs
 export const ROUTE_MAP = {
@@ -21,9 +25,12 @@ export const ROUTE_MAP = {
   bundles: '/book-bundles',
   'school-dispatch': '/school-dispatch',
   'school-books-report': '/school-books-report',
+  'reports': '/reports',
+  'universal-reports': '/universal-reports',
   schools: '/manage-schools',
   students: '/manage-students',
   users: '/manage-users',
+  settings: '/settings',
   'masters': '/masters',
   'masters-all': '/masters',
   'masters-item-types': '/masters/items',
@@ -42,9 +49,12 @@ const VIEW_TITLES = {
   bundles: `Book Bundles & Kits | ${APP_NAME}`,
   'school-dispatch': `School Stock & Reports | ${APP_NAME}`,
   'school-books-report': `School-Wise Books Report | ${APP_NAME}`,
+  'reports': `Reports Management | ${APP_NAME}`,
+  'universal-reports': `Universal Reports | ${APP_NAME}`,
   schools: `Manage School | ${APP_NAME}`,
   students: `Manage Students & Checklist | ${APP_NAME}`,
   users: `Manage Staff & Users | ${APP_NAME}`,
+  settings: `App Settings | ${APP_NAME}`,
   'masters': `Master Data Management | ${APP_NAME}`,
   'masters-all': `Master Data Management | ${APP_NAME}`,
   'masters-item-types': `Master / Item Types | ${APP_NAME}`,
@@ -63,6 +73,10 @@ export function getViewFromUrl(pathname = window.location.pathname, hash = windo
   }
   path = path.replace(/\/+$/, '') || '/';
 
+  if (path.startsWith('/manageschool/')) {
+    return 'schools';
+  }
+
   switch (path) {
     case '':
     case '/':
@@ -80,6 +94,10 @@ export function getViewFromUrl(pathname = window.location.pathname, hash = windo
     case '/school-books-report':
     case '/reports/school-books':
       return 'school-books-report';
+    case '/reports':
+      return 'reports';
+    case '/universal-reports':
+      return 'universal-reports';
     case '/schools':
     case '/manage-school':
     case '/manage-schools':
@@ -90,6 +108,8 @@ export function getViewFromUrl(pathname = window.location.pathname, hash = windo
     case '/users':
     case '/manage-users':
       return 'users';
+    case '/settings':
+      return 'settings';
     case '/masters':
     case '/masters/all':
     case '/masters/items':
@@ -126,9 +146,37 @@ export default function App() {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const isFetching = useIsFetching();
   const isMutating = useIsMutating();
   const isGlobalBusy = isFetching > 0 || isMutating > 0;
+  const { appName } = useAppBranding();
+
+  const { data: appSettingsData } = useQuery({
+    queryKey: ['app-settings'],
+    queryFn: async () => {
+      const res = await settingsAPI.getApp();
+      return res.data || null;
+    },
+    staleTime: 60000
+  });
+
+  useEffect(() => {
+    if (user?.assigned_branding_uid && Array.isArray(appSettingsData?.profiles)) {
+      const assigned = appSettingsData.profiles.find((p) => p.uid === user.assigned_branding_uid);
+      if (assigned) {
+        setRuntimeAppBranding(assigned);
+        return;
+      }
+    }
+    if (user?.branding_profile?.app_name) {
+      setRuntimeAppBranding(user.branding_profile);
+      return;
+    }
+    if (appSettingsData?.app_name) {
+      setRuntimeAppBranding(appSettingsData);
+    }
+  }, [appSettingsData, user]);
 
   // Check saved authentication on mount
   useEffect(() => {
@@ -142,19 +190,20 @@ export default function App() {
     }
   }, []);
 
-  // Update browser document.title whenever currentView changes
+  // Update browser document.title whenever currentView or appName changes
   useEffect(() => {
-    document.title = VIEW_TITLES[currentView] || `${APP_NAME} - LMS`;
-  }, [currentView]);
+    const baseTitle = VIEW_TITLES[currentView] || `${appName} - LMS`;
+    document.title = baseTitle.replace(APP_NAME, appName);
+  }, [currentView, appName]);
 
   // Navigate to a view and update browser URL
-  const navigateTo = useCallback((viewId, replace = false) => {
-    const targetPath = ROUTE_MAP[viewId] || '/dashboard';
+  const navigateTo = useCallback((viewId, replace = false, customPath = null) => {
+    const targetPath = customPath || ROUTE_MAP[viewId] || '/dashboard';
     if (window.location.pathname !== targetPath) {
       if (replace) {
-        window.history.replaceState({ view: viewId }, '', targetPath);
+        window.history.replaceState({ view: viewId, path: targetPath }, '', targetPath);
       } else {
-        window.history.pushState({ view: viewId }, '', targetPath);
+        window.history.pushState({ view: viewId, path: targetPath }, '', targetPath);
       }
     }
     setCurrentView(viewId);
@@ -184,6 +233,9 @@ export default function App() {
 
   const handleLoginSuccess = (userData) => {
     setUser(userData);
+    if (userData?.branding_profile?.app_name) {
+      setRuntimeAppBranding(userData.branding_profile);
+    }
     setIsLoginOpen(false);
     navigateTo('dashboard');
   };
@@ -192,6 +244,9 @@ export default function App() {
     localStorage.removeItem('ibh_token');
     localStorage.removeItem('ibh_user');
     setUser(null);
+    if (appSettingsData?.app_name) {
+      setRuntimeAppBranding(appSettingsData);
+    }
     navigateTo('landing');
     setMobileMenuOpen(false);
   };
@@ -254,16 +309,28 @@ export default function App() {
       return <SchoolsManager initialTab="schools" onNavigate={(view) => navigateTo(view)} />;
     }
     if (currentView === 'school-books-report') {
-      return <SchoolsManager initialTab="report" onNavigate={(view) => navigateTo(view)} />;
+      return <SchoolWiseBooksReport />;
+    }
+    if (currentView === 'reports' || currentView === 'universal-reports') {
+      return <UniversalReports />;
     }
     if (currentView === 'schools') {
-      return <SchoolsManager initialTab="schools" onNavigate={(view) => navigateTo(view)} />;
+      return (
+        <SchoolsManager
+          initialTab="schools"
+          currentPath={window.location.pathname}
+          onNavigate={(view, customPath) => navigateTo(view, false, customPath)}
+        />
+      );
     }
     if (currentView === 'students') {
       return <StudentsManager />;
     }
     if (currentView === 'users') {
       return <UsersManager />;
+    }
+    if (currentView === 'settings') {
+      return <AppSettingsManager />;
     }
     return <DashboardOverview onNavigate={(view) => navigateTo(view)} />;
   };
@@ -280,23 +347,53 @@ export default function App() {
       <Sidebar
         currentView={currentView}
         setCurrentView={navigateTo}
-        onLogout={handleLogout}
         onGoHome={() => navigateTo('landing')}
         isOpen={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
+        collapsed={sidebarCollapsed}
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-slate-50/60">
         <Header
           currentView={currentView}
           user={user}
           onGoHome={() => navigateTo('landing')}
+          onLogout={handleLogout}
+          onNavigate={(view) => navigateTo(view)}
           onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
+          onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
         />
 
-        <main className="flex-1 overflow-y-auto bg-slate-50/70 p-3 sm:p-6">
-          {renderPortalContent()}
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col">
+          <div className="flex-1">
+            {renderPortalContent()}
+          </div>
+
+          {/* Shadcn-style Minimal Portal Footer */}
+          <footer className="mt-6 pt-3 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+            <div>
+              &copy; {new Date().getFullYear()} <span className="font-semibold text-slate-700">{LANDING_APP_NAME}</span>. Multi-School Book Distribution Portal.
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigateTo('landing')}
+                className="hover:text-slate-900 transition"
+              >
+                Landing Page
+              </button>
+              <span className="text-slate-300">&bull;</span>
+              <a
+                href="/docs"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-slate-900 transition"
+              >
+                API Docs
+              </a>
+            </div>
+          </footer>
         </main>
       </div>
 

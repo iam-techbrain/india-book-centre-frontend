@@ -20,7 +20,7 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
-import { APP_NAME } from '../../config/appConfig';
+import { LANDING_APP_NAME as APP_NAME } from '../../config/appConfig';
 
 export default function LandingPage({ onOpenLogin, onGoToDashboard, isLoggedIn }) {
   const [openFaq, setOpenFaq] = useState(null);

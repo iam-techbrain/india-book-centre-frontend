@@ -17,10 +17,13 @@ import {
   GraduationCap,
   Calendar,
   Receipt,
-  Search
+  Search,
+  ArrowLeft,
+  ArrowRight
 } from 'lucide-react';
 import { reportsAPI, schoolsAPI, mastersAPI } from '../../services/api';
 import StudentBillModal from '../students/StudentBillModal';
+import SchoolAccountPanel from '../schools/SchoolAccountPanel';
 
 // Reusable School-Wise Books Report displaying Total, Remaining, Sold and Due books per school
 export default function SchoolWiseBooksReport({
@@ -30,7 +33,7 @@ export default function SchoolWiseBooksReport({
   onViewBundles,
   embedded = false
 }) {
-  const [reportTab, setReportTab] = useState('school');
+  const [reportTab, setReportTab] = useState(embedded ? 'school' : 'hub');
   const [schoolFilter, setSchoolFilter] = useState(initialSchoolFilter);
   const [classFilter, setClassFilter] = useState('');
   const [bundleFilter, setBundleFilter] = useState('ALL');
@@ -350,31 +353,28 @@ export default function SchoolWiseBooksReport({
   };
 
   return (
-    <div className={embedded ? 'space-y-5' : 'p-6 space-y-6 max-w-7xl mx-auto'}>
-      {/* Header (shown on standalone page) */}
-      {!embedded && (
+    <div className={embedded ? 'space-y-5' : 'w-full space-y-5'}>
+      {/* Header (shown on standalone Reports Management page) */}
+      {!embedded && reportTab === 'hub' && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-              <BarChart3 className="w-6 h-6 text-indigo-600" />
-              <span>School-Wise Books Report</span>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-slate-700" />
+              <span>Reports Management</span>
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Track Total Books, Remaining Stock, Sold Books, and Due Books across every school.
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => refetchReport()}
-              className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
-              title="Refresh Report"
+              className="p-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
+              title="Refresh Reports"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <button
               onClick={handleExportCsv}
               disabled={schoolRows.length === 0}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium shadow-xs transition disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5 text-slate-500" />
               <span>Export CSV</span>
@@ -383,7 +383,139 @@ export default function SchoolWiseBooksReport({
         </div>
       )}
 
-      {/* Report Mode Switcher */}
+      {!embedded && reportTab !== 'hub' && (
+        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setReportTab('hub')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shadow-xs transition active:scale-95"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Reports Management</span>
+            </button>
+            <h1 className="text-base sm:text-lg font-bold text-slate-900">
+              {reportTab === 'school'
+                ? 'School & Book Stock Report'
+                : reportTab === 'student-wise'
+                  ? 'Student-Wise Report'
+                  : reportTab === 'school-sales'
+                    ? 'School Sale Report (Class & Date)'
+                    : reportTab === 'accounts'
+                      ? 'School Accounts & Expenses Report'
+                      : 'Bundle-Wise Student Delivery Report'}
+            </h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => refetchReport()}
+              className="p-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
+              title="Refresh Report"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              onClick={handleExportCsv}
+              disabled={schoolRows.length === 0}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium shadow-xs transition disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-500" />
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Standalone Reports Management Hub (matching Warehouse Management Hub style) */}
+      {!embedded && reportTab === 'hub' && (
+        <div className="space-y-5">
+          {/* Overall Summary Strip (single white card with colored stat boxes) */}
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-center">
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] uppercase font-semibold text-slate-500">Total Items</div>
+                <div className="text-base font-bold text-slate-900">{summary.total_books}</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-100">
+                <div className="text-[10px] uppercase font-semibold text-emerald-700">Remaining Stock</div>
+                <div className="text-base font-bold text-emerald-700">{summary.remaining_books}</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] uppercase font-semibold text-slate-500">Sold Items</div>
+                <div className="text-base font-bold text-slate-900">{summary.sold_books}</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-100">
+                <div className="text-[10px] uppercase font-semibold text-amber-700">Due Items</div>
+                <div className="text-base font-bold text-amber-700">{summary.due_books}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Report Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[
+              {
+                key: 'school',
+                title: 'School & Book Stock Report',
+                subtitle: 'School-wise & warehouse stock, sold & due',
+                icon: School
+              },
+              {
+                key: 'student-wise',
+                title: 'Student-Wise Report',
+                subtitle: 'Student fees, paid, due, concession & bills',
+                icon: GraduationCap
+              },
+              {
+                key: 'school-sales',
+                title: 'School Sale Report (Class & Date)',
+                subtitle: 'Class-wise & date-range sales breakdown',
+                icon: Calendar
+              },
+              {
+                key: 'bundle',
+                title: 'Bundle-Wise Delivery Report',
+                subtitle: 'Bundle distribution & student delivery status',
+                icon: Package
+              },
+              {
+                key: 'accounts',
+                title: 'School Accounts & Expenses',
+                subtitle: 'Deposits, staff/school expenses & ledger',
+                icon: Boxes
+              }
+            ].map((card) => {
+              const IconComp = card.icon;
+              return (
+                <button
+                  key={card.key}
+                  type="button"
+                  onClick={() => setReportTab(card.key)}
+                  className="text-left p-5 rounded-xl bg-white border border-slate-200 hover:border-slate-400 hover:shadow-md transition group flex flex-col justify-between gap-4"
+                >
+                  <div className="w-11 h-11 rounded-xl border bg-slate-100 text-slate-800 border-slate-200 flex items-center justify-center">
+                    <IconComp className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-slate-900 flex items-center justify-between gap-2">
+                      <span>{card.title}</span>
+                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition shrink-0" />
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">{card.subtitle}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {!embedded && reportTab === 'accounts' && (
+        <SchoolAccountPanel />
+      )}
+
+      {/* Report Mode Switcher (only shown inside embedded school view) */}
+      {embedded && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 border border-slate-200 gap-1">
           <button
@@ -466,8 +598,9 @@ export default function SchoolWiseBooksReport({
           </div>
         )}
       </div>
+      )}
 
-      {reportTab === 'bundle' ? (
+      {(reportTab === 'bundle' || reportTab === 'school') && (reportTab === 'bundle' ? (
         <div className="space-y-4">
           {bundleReports.length === 0 ? (
             <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-400">
@@ -650,22 +783,24 @@ export default function SchoolWiseBooksReport({
       {/* Filters */}
       <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <School className="w-4 h-4 text-indigo-600" />
-            <select
-              value={schoolFilter}
-              onChange={(e) => setSchoolFilter(e.target.value)}
-              className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-800 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="ALL">All Schools + Main Warehouse</option>
-              <option value="GLOBAL">Main Warehouse (Godown Stock)</option>
-              {schoolsList.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </select>
-          </div>
+          {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
+            <div className="flex items-center gap-2">
+              <School className="w-4 h-4 text-indigo-600" />
+              <select
+                value={schoolFilter}
+                onChange={(e) => setSchoolFilter(e.target.value)}
+                className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-800 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="ALL">All Schools + Main Warehouse</option>
+                <option value="GLOBAL">Main Warehouse (Godown Stock)</option>
+                {schoolsList.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <select
             value={classFilter}
@@ -952,7 +1087,7 @@ export default function SchoolWiseBooksReport({
         </div>
       </div>
       </>
-      )}
+      ))}
 
       {/* Student-Wise Report Tab */}
       {reportTab === 'student-wise' && (
@@ -970,16 +1105,18 @@ export default function SchoolWiseBooksReport({
                   className="pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
-              <select
-                value={schoolFilter}
-                onChange={(e) => setSchoolFilter(e.target.value)}
-                className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-              >
-                <option value="ALL">All Schools</option>
-                {schoolsList.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
+              {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
+                <select
+                  value={schoolFilter}
+                  onChange={(e) => setSchoolFilter(e.target.value)}
+                  className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
+                >
+                  <option value="ALL">All Schools</option>
+                  {schoolsList.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              )}
               <select
                 value={classFilter}
                 onChange={(e) => setClassFilter(e.target.value)}
@@ -1158,16 +1295,18 @@ export default function SchoolWiseBooksReport({
         <div className="space-y-4">
           <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={schoolFilter}
-                onChange={(e) => setSchoolFilter(e.target.value)}
-                className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-              >
-                <option value="ALL">All Schools</option>
-                {schoolsList.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
+              {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
+                <select
+                  value={schoolFilter}
+                  onChange={(e) => setSchoolFilter(e.target.value)}
+                  className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
+                >
+                  <option value="ALL">All Schools</option>
+                  {schoolsList.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              )}
               <select
                 value={classFilter}
                 onChange={(e) => setClassFilter(e.target.value)}

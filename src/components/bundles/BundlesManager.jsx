@@ -30,7 +30,8 @@ const BUNDLE_LOG_BADGES = {
 export default function BundlesManager({
   initialSchoolFilter = 'ALL',
   initialTab = 'bundles',
-  embedded = false
+  embedded = false,
+  autoOpenCreate = false
 }) {
   const queryClient = useQueryClient();
 
@@ -60,8 +61,19 @@ export default function BundlesManager({
   }, [initialTab]);
 
   // Create Bundle Modal State
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [bundleSchoolId, setBundleSchoolId] = useState('');
+  const [isCreateOpen, setIsCreateOpen] = useState(Boolean(autoOpenCreate));
+  const [bundleSchoolId, setBundleSchoolId] = useState(
+    initialSchoolFilter && initialSchoolFilter !== 'ALL' ? String(initialSchoolFilter) : ''
+  );
+
+  useEffect(() => {
+    if (autoOpenCreate) {
+      setIsCreateOpen(true);
+      if (initialSchoolFilter && initialSchoolFilter !== 'ALL') {
+        setBundleSchoolId(String(initialSchoolFilter));
+      }
+    }
+  }, [autoOpenCreate, initialSchoolFilter]);
   const [bundleClassId, setBundleClassId] = useState('1');
   const [bundleName, setBundleName] = useState('');
   const [isCustomBundleName, setIsCustomBundleName] = useState(false);
@@ -74,8 +86,18 @@ export default function BundlesManager({
 
   // Pack More Modal State
   const [packTarget, setPackTarget] = useState(null);
+  const [packMode, setPackMode] = useState('BUNDLE'); // 'BUNDLE' | 'ITEMS'
   const [packAddQty, setPackAddQty] = useState('10');
+  const [packItemQtys, setPackItemQtys] = useState({});
   const [packStaffName, setPackStaffName] = useState('');
+
+  useEffect(() => {
+    if (packTarget) {
+      setPackMode('BUNDLE');
+      setPackAddQty('10');
+      setPackItemQtys({});
+    }
+  }, [packTarget]);
 
   const { data: schoolsList = [] } = useQuery({
     queryKey: ['schools'],
@@ -352,6 +374,27 @@ export default function BundlesManager({
     if (!packTarget) return;
     setErrorMsg(null);
     setSuccessMsg(null);
+
+    if (packMode === 'ITEMS') {
+      const cleaned = {};
+      for (const [code, val] of Object.entries(packItemQtys)) {
+        const q = Math.max(0, parseInt(val) || 0);
+        if (q > 0) cleaned[code] = q;
+      }
+      if (Object.keys(cleaned).length === 0) {
+        setErrorMsg('Please enter quantity > 0 for at least one item.');
+        return;
+      }
+      prepareMoreMutation.mutate({
+        id: packTarget.id,
+        payload: {
+          item_quantities: cleaned,
+          staff_name: packStaffName
+        }
+      });
+      return;
+    }
+
     prepareMoreMutation.mutate({
       id: packTarget.id,
       payload: {
@@ -417,7 +460,7 @@ export default function BundlesManager({
   }, 0);
 
   return (
-    <div className={embedded ? 'space-y-5' : 'p-6 space-y-6 max-w-7xl mx-auto'}>
+    <div className={embedded ? 'space-y-5' : 'w-full space-y-5'}>
       {/* Header (shown on standalone page or top action bar when embedded) */}
       {!embedded ? (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -585,16 +628,18 @@ export default function BundlesManager({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <select
-                value={schoolFilter}
-                onChange={(e) => setSchoolFilter(e.target.value)}
-                className="px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 text-indigo-900 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="ALL">All Schools</option>
-                {schoolsList.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-                ))}
-              </select>
+              {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
+                <select
+                  value={schoolFilter}
+                  onChange={(e) => setSchoolFilter(e.target.value)}
+                  className="px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 text-indigo-900 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="ALL">All Schools</option>
+                  {schoolsList.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+                  ))}
+                </select>
+              )}
 
               <select
                 value={classFilter}
@@ -770,16 +815,18 @@ export default function BundlesManager({
               />
             </div>
 
-            <select
-              value={logSchoolFilter}
-              onChange={(e) => setLogSchoolFilter(e.target.value)}
-              className="px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 text-indigo-900 font-semibold outline-none"
-            >
-              <option value="ALL">All Schools</option>
-              {schoolsList.map((s) => (
-                <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-              ))}
-            </select>
+            {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
+              <select
+                value={logSchoolFilter}
+                onChange={(e) => setLogSchoolFilter(e.target.value)}
+                className="px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 text-indigo-900 font-semibold outline-none"
+              >
+                <option value="ALL">All Schools</option>
+                {schoolsList.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+                ))}
+              </select>
+            )}
 
             <select
               value={logActionFilter}
@@ -1128,60 +1175,164 @@ export default function BundlesManager({
       )}
 
       {/* Pack More Bundles Modal */}
-      {packTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-6 max-w-md w-full space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">Pack More Bundles</h3>
-              <button type="button" onClick={() => setPackTarget(null)} className="p-1 text-slate-400 hover:text-slate-600">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-              <div className="font-bold text-slate-900">{packTarget.bundle_name}</div>
-              <div className="text-slate-600">{packTarget.school_name} &bull; {packTarget.class_grade}</div>
-              <div className="text-emerald-700 font-semibold">Currently Ready: {packTarget.remaining_qty} bundles</div>
-            </div>
-
-            <form onSubmit={handlePackMoreSubmit} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Additional Bundles to Pack (From Main Warehouse) *</label>
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  value={packAddQty}
-                  onChange={(e) => setPackAddQty(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Staff Name (Optional)</label>
-                <input
-                  type="text"
-                  value={packStaffName}
-                  onChange={(e) => setPackStaffName(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none"
-                />
+      {packTarget && (() => {
+        const addCount = Math.max(0, parseInt(packAddQty) || 0);
+        const targetItems = Array.isArray(packTarget.items_json) ? packTarget.items_json : [];
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-6 max-w-lg w-full space-y-4 max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900">Pack More Bundles</h3>
+                <button type="button" onClick={() => setPackTarget(null)} className="p-1 text-slate-400 hover:text-slate-600">
+                  <X className="w-4 h-4" />
+                </button>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setPackTarget(null)} className="px-3 py-2 rounded-lg text-xs text-slate-600 hover:bg-slate-100">
-                  Cancel
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+                <div className="font-bold text-slate-900">{packTarget.bundle_name}</div>
+                <div className="text-slate-600">{packTarget.school_name} &bull; {packTarget.class_grade}</div>
+                <div className="text-emerald-700 font-semibold">Currently Ready: {packTarget.remaining_qty} bundles</div>
+              </div>
+
+              {/* Mode Switch: Full Bundles vs Specific Items (e.g., Extra 10 Copy) */}
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setPackMode('BUNDLE')}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold transition ${
+                    packMode === 'BUNDLE'
+                      ? 'bg-white text-indigo-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Pack Full Bundles
                 </button>
                 <button
-                  type="submit"
-                  disabled={prepareMoreMutation.isPending}
-                  className="px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+                  type="button"
+                  onClick={() => setPackMode('ITEMS')}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold transition ${
+                    packMode === 'ITEMS'
+                      ? 'bg-white text-indigo-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
                 >
-                  {prepareMoreMutation.isPending ? 'Packing...' : 'Pack Bundles'}
+                  Add Specific Items Only
                 </button>
               </div>
-            </form>
+
+              {/* Bundle Items Breakdown */}
+              <div className="rounded-xl border border-slate-200 overflow-hidden">
+                <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-700 flex items-center justify-between">
+                  <span>Items in this Bundle ({targetItems.length})</span>
+                  {packMode === 'BUNDLE' && addCount > 0 && (
+                    <span className="text-indigo-600">Packing +{addCount} bundle(s)</span>
+                  )}
+                  {packMode === 'ITEMS' && (
+                    <span className="text-indigo-600">Enter qty for items to add</span>
+                  )}
+                </div>
+                {targetItems.length === 0 ? (
+                  <div className="p-3 text-xs text-slate-400 text-center">No items found in this bundle.</div>
+                ) : (
+                  <div className="divide-y divide-slate-100 max-h-52 overflow-y-auto">
+                    {targetItems.map((it, idx) => {
+                      const code = (it.item_code || it.code || '').toString().trim().toUpperCase();
+                      const perBundle = Math.max(1, parseInt(it.qty_per_bundle ?? it.qty) || 1);
+                      const addingNow = packMode === 'BUNDLE'
+                        ? perBundle * addCount
+                        : Math.max(0, parseInt(packItemQtys[code]) || 0);
+                      const whItem = warehouseItems.find(
+                        (w) => (w.item_code || '').toString().trim().toUpperCase() === code
+                      );
+                      const whStock = whItem ? (parseInt(whItem.stock_qty) || 0) : null;
+                      return (
+                        <div key={code || idx} className="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                          <div className="min-w-0">
+                            <div className="font-semibold text-slate-800 truncate">{it.item_name || it.name}</div>
+                            <div className="text-[10px] text-slate-500">
+                              {code} &bull; Per Bundle: <span className="font-bold text-slate-700">x{perBundle}</span>
+                              {whStock !== null && (
+                                <> &bull; Godown Stock: <span className={whStock < addingNow ? 'font-bold text-red-600' : 'font-bold text-slate-700'}>{whStock}</span></>
+                              )}
+                            </div>
+                          </div>
+                          {packMode === 'ITEMS' ? (
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-[10px] text-slate-400">Ready: {it.remaining_qty ?? 0}</span>
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                value={packItemQtys[code] ?? ''}
+                                onChange={(e) => setPackItemQtys((prev) => ({
+                                  ...prev,
+                                  [code]: e.target.value
+                                }))}
+                                className="w-16 px-2 py-1 border border-indigo-200 rounded-lg text-xs font-bold text-center outline-none focus:ring-2 focus:ring-indigo-500"
+                              />
+                            </div>
+                          ) : (
+                            <div className="text-right shrink-0">
+                              <div className="text-[11px] font-bold text-indigo-700">+{addingNow} pcs</div>
+                              <div className="text-[10px] text-slate-400">Ready: {it.remaining_qty ?? 0}</div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <form onSubmit={handlePackMoreSubmit} className="space-y-3">
+                {packMode === 'BUNDLE' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">Additional Bundles to Pack (From Main Warehouse) *</label>
+                    <input
+                      type="number"
+                      min="1"
+                      required
+                      value={packAddQty}
+                      onChange={(e) => setPackAddQty(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Staff Name (Optional)</label>
+                  <select
+                    value={packStaffName}
+                    onChange={(e) => setPackStaffName(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
+                  >
+                    <option value="">Admin</option>
+                    {staffUsersList.map((u) => (
+                      <option key={u.id} value={u.name}>{u.name} ({u.role})</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setPackTarget(null)} className="px-3 py-2 rounded-lg text-xs text-slate-600 hover:bg-slate-100">
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={prepareMoreMutation.isPending}
+                    className="px-4 py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    {prepareMoreMutation.isPending
+                      ? 'Saving...'
+                      : packMode === 'ITEMS'
+                        ? 'Add Selected Items'
+                        : 'Pack Bundles'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

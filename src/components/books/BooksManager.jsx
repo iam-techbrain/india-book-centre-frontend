@@ -16,7 +16,9 @@ import {
   PlusCircle,
   Calendar,
   X,
-  Printer
+  Printer,
+  ArrowLeft,
+  ArrowRight
 } from 'lucide-react';
 import { itemsAPI, mastersAPI } from '../../services/api';
 import StockHistoryPanel, { formatDateTime } from './StockHistoryPanel';
@@ -25,7 +27,7 @@ import StockHistoryPanel, { formatDateTime } from './StockHistoryPanel';
 export default function BooksManager() {
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState('list');
+  const [activeTab, setActiveTab] = useState('hub');
   const [errorMsg, setErrorMsg] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
 
@@ -59,6 +61,7 @@ export default function BooksManager() {
   const [formData, setFormData] = useState({
     item_code: '',
     name: '',
+    short_name: '',
     item_type: '',
     class_id: 1,
     subject: '',
@@ -76,6 +79,7 @@ export default function BooksManager() {
     setFormData({
       item_code: '',
       name: '',
+      short_name: '',
       item_type: itemTypesList[0]?.name || 'BOOK',
       class_id: classesList[0]?.id || 1,
       subject: '',
@@ -97,6 +101,7 @@ export default function BooksManager() {
     setFormData({
       item_code: item.item_code || '',
       name: item.name || '',
+      short_name: item.short_name || '',
       item_type: item.item_type || (itemTypesList[0]?.name || 'BOOK'),
       class_id: item.class_id || 1,
       subject: item.subject || '',
@@ -282,6 +287,7 @@ export default function BooksManager() {
       ...formData,
       subject: formData.subject || null,
       curriculum: formData.curriculum || 'NCERT',
+      short_name: formData.short_name ? formData.short_name.trim() : null,
       author_publisher: formData.author_publisher ? formData.author_publisher.trim() : null,
       price: parseFloat(formData.price) || 0,
       is_taxable: formData.is_taxable && parsedTaxRate > 0,
@@ -429,90 +435,75 @@ export default function BooksManager() {
   const totalValuation = items.reduce((acc, it) => acc + ((parseInt(it.stock_qty) || 0) * (parseFloat(it.price) || 0)), 0);
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            <BookOpen className="w-6 h-6 text-blue-600" />
-            <span>Manage Books & Inventory Items</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Library inventory covering Class 1-12 Books, Copies, Pens & Stationery with Curriculum tracking.
-          </p>
+    <div className="w-full space-y-5">
+      {/* Header: Main Hub OR Back Bar */}
+      {activeTab === 'hub' ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-slate-700" />
+              <span>Warehouse Management</span>
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => refetchItems()}
+              className="p-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
+              title="Refresh Inventory Cache"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+
+            <button
+              onClick={() => handleOpenAddModal()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs shadow-xs transition active:scale-95"
+            >
+              <Plus className="w-4 h-4" />
+              <span>New Book / Item</span>
+            </button>
+          </div>
         </div>
+      ) : (
+        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setActiveTab('hub')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shadow-xs transition active:scale-95"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Warehouse Management</span>
+            </button>
+            <div>
+              <h1 className="text-base sm:text-lg font-bold text-slate-900">
+                {activeTab === 'list'
+                  ? 'Total Books & Items List'
+                  : activeTab === 'history'
+                    ? 'Audit History'
+                    : 'Upload Books Excel'}
+              </h1>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => refetchItems()}
-            className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
-            title="Refresh Inventory Cache"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-
-          {/* Download Excel Template */}
-          <a
-            href={itemsAPI.downloadTemplate()}
-            download="stock_excel_template.xlsx"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 text-xs font-semibold shadow-sm transition"
-            title="Download Stock Excel Template"
-          >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
-            <span>Stock Excel Template</span>
-          </a>
-
-          {/* Upload Excel Button */}
-          <button
-            onClick={() => {
-              setUploadFile(null);
-              setUploadResult(null);
-              setIsUploadOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold shadow-sm transition"
-          >
-            <Upload className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Upload Excel</span>
-          </button>
-
-          {/* Add Item Button */}
-          <button
-            onClick={() => handleOpenAddModal()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            <span>New Book / Item</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => refetchItems()}
+              className="p-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
+              title="Refresh Inventory Cache"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              onClick={() => handleOpenAddModal()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs shadow-xs transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span>New Book / Item</span>
+            </button>
+          </div>
         </div>
-      </div>
-
-      {/* View Switcher Tabs: Total Books List vs Stock History vs School-Wise Books Report */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200">
-        <button
-          type="button"
-          onClick={() => setActiveTab('list')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition ${
-            activeTab === 'list'
-              ? 'border-blue-600 text-blue-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <BookOpen className="w-4 h-4" />
-          <span>Total Books List</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('history')}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition ${
-            activeTab === 'history'
-              ? 'border-emerald-600 text-emerald-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <History className="w-4 h-4" />
-          <span>Stock Addition History</span>
-        </button>
-      </div>
+      )}
 
       {/* Notifications */}
       {successMsg && (
@@ -528,9 +519,275 @@ export default function BooksManager() {
         </div>
       )}
 
-      {activeTab === 'history' ? (
-        <StockHistoryPanel />
-      ) : (
+      {activeTab === 'hub' && (
+        <div className="space-y-5">
+          {/* Warehouse Summary Strip */}
+          <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] uppercase font-semibold text-slate-500">Titles</div>
+                <div className="text-base font-bold text-slate-900">{items.length}</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] uppercase font-semibold text-slate-500">Total Units</div>
+                <div className="text-base font-bold text-slate-900">{totalUnits}</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-100">
+                <div className="text-[10px] uppercase font-semibold text-emerald-700">Remaining</div>
+                <div className="text-base font-bold text-emerald-700">{totalStock}</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] uppercase font-semibold text-slate-500">Sold</div>
+                <div className="text-base font-bold text-slate-900">{totalSold}</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-100">
+                <div className="text-[10px] uppercase font-semibold text-amber-700">Due</div>
+                <div className="text-base font-bold text-amber-700">{totalDue}</div>
+              </div>
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] uppercase font-semibold text-slate-500">Stock Value</div>
+                <div className="text-base font-bold text-slate-900">₹{totalValuation.toLocaleString()}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* 3 Action Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <button
+              type="button"
+              onClick={() => setActiveTab('list')}
+              className="text-left p-5 rounded-xl bg-white border border-slate-200 hover:border-slate-400 hover:shadow-md transition group flex flex-col justify-between gap-4"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="w-11 h-11 rounded-xl border bg-slate-100 text-slate-800 border-slate-200 flex items-center justify-center">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
+                  {items.length} Titles
+                </span>
+              </div>
+              <div>
+                <div className="text-sm font-bold text-slate-900 flex items-center justify-between">
+                  <span>View Books &amp; Items</span>
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition" />
+                </div>
+                <p className="text-xs text-slate-500 mt-1">Browse inventory, edit prices, tax &amp; stock</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('history')}
+              className="text-left p-5 rounded-xl bg-white border border-slate-200 hover:border-slate-400 hover:shadow-md transition group flex flex-col justify-between gap-4"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="w-11 h-11 rounded-xl border bg-slate-100 text-slate-800 border-slate-200 flex items-center justify-center">
+                  <History className="w-5 h-5" />
+                </div>
+              </div>
+              <div>
+                <div className="text-sm font-bold text-slate-900 flex items-center justify-between">
+                  <span>Audit History</span>
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition" />
+                </div>
+                <p className="text-xs text-slate-500 mt-1">View stock addition &amp; dispatch audit logs</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setUploadFile(null);
+                setUploadResult(null);
+                setActiveTab('upload');
+              }}
+              className="text-left p-5 rounded-xl bg-white border border-slate-200 hover:border-slate-400 hover:shadow-md transition group flex flex-col justify-between gap-4"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="w-11 h-11 rounded-xl border bg-slate-100 text-slate-800 border-slate-200 flex items-center justify-center">
+                  <Upload className="w-5 h-5" />
+                </div>
+              </div>
+              <div>
+                <div className="text-sm font-bold text-slate-900 flex items-center justify-between">
+                  <span>Upload Books Excel</span>
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition" />
+                </div>
+                <p className="text-xs text-slate-500 mt-1">Download stock template &amp; bulk import Excel</p>
+              </div>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'history' && <StockHistoryPanel />}
+
+      {activeTab === 'upload' && (
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs w-full space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center">
+                <FileSpreadsheet className="w-5 h-5 text-slate-700" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Bulk Excel Upload (Main Warehouse)</h2>
+                <p className="text-xs text-slate-500">Download the Stock Excel Template, fill item rows, and upload here.</p>
+              </div>
+            </div>
+            <a
+              href={itemsAPI.downloadTemplate()}
+              download="stock_excel_template.xlsx"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 text-xs font-semibold shadow-xs transition"
+            >
+              <Download className="w-3.5 h-3.5 text-slate-500" />
+              <span>Stock Excel Template</span>
+            </a>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
+            <div>
+              <span className="font-bold text-slate-800">Columns:</span> Item-Code, Item-Name, Short-Name (Optional), Item-Type, Class, Subject, Publisher, Board-Types, Price, Tax-% (Default 0), Stock-Qty
+            </div>
+            <div className="text-[11px] text-slate-700 font-medium">
+              Strict Validation: <strong>Item Type</strong>, <strong>Class ID</strong>, <strong>Subject</strong>, and <strong>Author / Publisher</strong> must match Master Data — if any value mismatches, upload will be blocked and a detailed error report will be displayed.
+            </div>
+          </div>
+
+          <form onSubmit={handleExcelUpload} className="space-y-4">
+            <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-slate-500 transition cursor-pointer">
+              <input
+                type="file"
+                accept=".xlsx, .xls"
+                required
+                onChange={(e) => {
+                  setUploadFile(e.target.files[0]);
+                  setUploadResult(null);
+                }}
+                className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-800 hover:file:bg-slate-200"
+              />
+              <p className="text-[11px] text-slate-400 mt-2">
+                Only .xlsx or .xls files &bull; <strong>Max 500 rows per upload</strong>
+              </p>
+            </div>
+
+            {uploadResult && (
+              <div className={`rounded-xl border p-4 space-y-3 ${
+                uploadResult.success
+                  ? 'bg-emerald-50 border-emerald-200'
+                  : 'bg-red-50 border-red-200'
+              }`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    {uploadResult.success ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                    )}
+                    <div className="text-xs font-bold text-slate-900 whitespace-pre-line break-words">
+                      {uploadResult.message}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handlePrintUploadReport}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold shrink-0 transition"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-slate-600" />
+                    <span>Print Report</span>
+                  </button>
+                </div>
+
+                {uploadResult.data && (
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="p-2 rounded-lg bg-white border border-slate-200">
+                      <div className="text-[10px] font-semibold text-slate-500">Total Rows</div>
+                      <div className="text-sm font-extrabold text-slate-900">{uploadResult.data.total_rows || 0}</div>
+                    </div>
+                    {uploadResult.success ? (
+                      <>
+                        <div className="p-2 rounded-lg bg-white border border-emerald-200">
+                          <div className="text-[10px] font-semibold text-emerald-700">Added</div>
+                          <div className="text-sm font-extrabold text-emerald-700">{uploadResult.data.inserted_count || 0}</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-white border border-slate-200">
+                          <div className="text-[10px] font-semibold text-slate-700">Updated</div>
+                          <div className="text-sm font-extrabold text-slate-900">{uploadResult.data.updated_count || 0}</div>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="p-2 rounded-lg bg-white border border-emerald-200">
+                          <div className="text-[10px] font-semibold text-emerald-700">Valid Rows</div>
+                          <div className="text-sm font-extrabold text-emerald-700">{uploadResult.data.valid_count || 0}</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-white border border-red-200">
+                          <div className="text-[10px] font-semibold text-red-700">Mismatches / Errors</div>
+                          <div className="text-sm font-extrabold text-red-700">{uploadResult.data.error_count || 0}</div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {!uploadResult.success && Array.isArray(uploadResult.data?.errors) && uploadResult.data.errors.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="max-h-72 overflow-y-auto rounded-lg border border-red-200 bg-white">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="bg-red-100/70 text-red-900 font-bold sticky top-0">
+                          <tr>
+                            <th className="py-2 px-2.5">Row</th>
+                            <th className="py-2 px-2.5">Item Code / Name</th>
+                            <th className="py-2 px-2.5">Column</th>
+                            <th className="py-2 px-2.5">Excel Value</th>
+                            <th className="py-2 px-2.5">Reason (Why Failed)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-red-100">
+                          {uploadResult.data.errors.map((errItem, idx) => (
+                            <tr key={`${errItem.row_number}-${errItem.field}-${idx}`} className="hover:bg-red-50/40">
+                              <td className="py-1.5 px-2.5 font-mono font-bold text-slate-700">#{errItem.row_number}</td>
+                              <td className="py-1.5 px-2.5">
+                                <div className="font-mono font-semibold text-slate-900">{errItem.item_code}</div>
+                                <div className="text-[10px] text-slate-500 break-words">{errItem.item_name}</div>
+                              </td>
+                              <td className="py-1.5 px-2.5 font-bold text-red-700">{errItem.field}</td>
+                              <td className="py-1.5 px-2.5 font-mono text-slate-800">{errItem.value}</td>
+                              <td className="py-1.5 px-2.5 text-red-800">{errItem.reason}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {uploadResult.data.masters_reference && (
+                      <div className="p-2.5 rounded-lg bg-white border border-slate-200 text-[10px] text-slate-600 space-y-1">
+                        <div className="font-bold text-slate-800">Allowed Master Data Values:</div>
+                        <div><strong>Item Types:</strong> {(uploadResult.data.masters_reference.item_types || []).join(', ') || '-'}</div>
+                        <div><strong>Classes:</strong> {(uploadResult.data.masters_reference.classes || []).join(', ') || '-'}</div>
+                        <div><strong>Subjects:</strong> {(uploadResult.data.masters_reference.subjects || []).join(', ') || '-'}</div>
+                        <div><strong>Authors / Publishers:</strong> {(uploadResult.data.masters_reference.authors_publishers || []).join(', ') || '-'}</div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="submit"
+                disabled={uploadExcelMutation.isPending || !uploadFile}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-md text-xs font-medium bg-slate-900 text-white hover:bg-slate-800 shadow-xs disabled:opacity-50"
+              >
+                <Upload className="w-4 h-4" />
+                <span>{uploadExcelMutation.isPending ? 'Uploading...' : 'Upload & Import Excel'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {activeTab === 'list' && (
         <>
           {/* Filters and Search Bar */}
           <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-col lg:flex-row gap-3 items-center justify-between">
@@ -631,6 +888,7 @@ export default function BooksManager() {
                   <tr>
                     <th className="py-3 px-4">Code</th>
                     <th className="py-3 px-4">Item Name / Title</th>
+                    <th className="py-3 px-3">Short Name</th>
                     <th className="py-3 px-3">Type</th>
                     <th className="py-3 px-3">Class</th>
                     <th className="py-3 px-3">Subject</th>
@@ -648,7 +906,7 @@ export default function BooksManager() {
                 <tbody className="divide-y divide-slate-100">
                   {items.length === 0 ? (
                     <tr>
-                      <td colSpan="14" className="py-8 text-center text-slate-400">
+                      <td colSpan="15" className="py-8 text-center text-slate-400">
                         No items found matching the selected filters.
                       </td>
                     </tr>
@@ -660,6 +918,15 @@ export default function BooksManager() {
                           <div className="font-semibold text-slate-900">{item.name}</div>
                           {item.author_publisher && (
                             <div className="text-[10px] text-slate-400">{item.author_publisher}</div>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 text-slate-600 font-medium">
+                          {item.short_name ? (
+                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                              {item.short_name}
+                            </span>
+                          ) : (
+                            <span className="text-slate-300">-</span>
                           )}
                         </td>
                         <td className="py-3 px-3">
@@ -811,6 +1078,19 @@ export default function BooksManager() {
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   placeholder="e.g. Rimjhim (Hindi) or 4-Line Notebook"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Short Name / Nickname (For Bill - Optional)
+                </label>
+                <input
+                  type="text"
+                  value={formData.short_name}
+                  onChange={(e) => setFormData({ ...formData, short_name: e.target.value })}
+                  placeholder="Enter short name for compact bill printing"
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none"
                 />
               </div>
@@ -1042,7 +1322,7 @@ export default function BooksManager() {
 
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
               <div>
-                <span className="font-bold text-slate-800">Columns:</span> Item-Code, Item-Name, Item-Type, Class, Subject, Publisher, Board-Types, Price, Tax-% (Default 0), Stock-Qty
+                <span className="font-bold text-slate-800">Columns:</span> Item-Code, Item-Name, Short-Name (Optional), Item-Type, Class, Subject, Publisher, Board-Types, Price, Tax-% (Default 0), Stock-Qty
               </div>
               <div className="text-[11px] text-indigo-700 font-semibold">
                 Strict Validation: <strong>Item Type</strong>, <strong>Class ID</strong>, <strong>Subject</strong>, and <strong>Author / Publisher</strong> must match Master Data — if any value mismatches, upload will be blocked and a detailed error report will be displayed.

@@ -3,19 +3,20 @@ import { useQuery } from '@tanstack/react-query';
 import {
   School,
   BookOpen,
-  Users,
   DollarSign,
-  CheckCircle2,
   ArrowUpRight,
   Database,
   UserCog,
-  BarChart3
+  BarChart3,
+  TrendingUp,
+  Wallet
 } from 'lucide-react';
-import { schoolsAPI, itemsAPI, studentsAPI, reportsAPI } from '../../services/api';
-import { APP_NAME } from '../../config/appConfig';
+import { schoolsAPI, itemsAPI, studentsAPI, reportsAPI, schoolAccountsAPI } from '../../services/api';
+import { useAppBranding } from '../../config/appConfig';
 
 // Executive dashboard displaying real-time metrics and financial overview
 export default function DashboardOverview({ onNavigate }) {
+  const { appName: APP_NAME } = useAppBranding();
   // Query schools data for registered school count
   const { data: schoolsData } = useQuery({
     queryKey: ['schools'],
@@ -64,6 +65,34 @@ export default function DashboardOverview({ onNavigate }) {
     enabled: Boolean(activeSchoolId)
   });
 
+  // Query overall school accounts summary (Revenue Collection & Expenses)
+  const { data: accountSummaryData } = useQuery({
+    queryKey: ['school-account-summary', 'dashboard'],
+    queryFn: async () => {
+      const res = await schoolAccountsAPI.getSummary({});
+      return res.data || { summary: {} };
+    }
+  });
+
+  // Query expense transactions for School vs Staff breakdown
+  const { data: accountTxnData } = useQuery({
+    queryKey: ['school-account-txns', 'dashboard'],
+    queryFn: async () => {
+      const res = await schoolAccountsAPI.getTransactions({});
+      return res.data || { transactions: [] };
+    }
+  });
+
+  const accountSummary = accountSummaryData?.summary || {};
+  const accountTransactions = accountTxnData?.transactions || [];
+  const salesCollected = parseFloat(accountSummary.student_sales_collected) || 0;
+  const totalDeposited = parseFloat(accountSummary.total_deposited) || 0;
+  const totalExpenses = parseFloat(accountSummary.total_expenses) || 0;
+  const staffExpenses = accountTransactions
+    .filter((t) => t.transaction_type === 'EXPENSE' && t.expense_category === 'STAFF_ALLOWANCE')
+    .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
+  const schoolOtherExpenses = Math.max(0, Math.round((totalExpenses - staffExpenses) * 100) / 100);
+
   // Calculate warehouse stock and valuation totals
   const totalStock = items.reduce((acc, it) => acc + (parseInt(it.stock_qty) || 0), 0);
   const totalValuation = items.reduce((acc, it) => acc + ((parseInt(it.stock_qty) || 0) * (parseFloat(it.price) || 0)), 0);
@@ -80,10 +109,10 @@ export default function DashboardOverview({ onNavigate }) {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="w-full space-y-5">
       {/* Top Banner */}
-      <div className="p-6 rounded-2xl bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-blue-500/10 skew-x-12" />
+      <div className="p-6 rounded-xl bg-gradient-to-r from-slate-900 via-slate-800 to-zinc-900 text-white shadow-sm border border-slate-800 relative overflow-hidden">
+        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-white/5 skew-x-12" />
         <div className="relative z-10 max-w-2xl">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             Welcome to {APP_NAME} Portal
@@ -95,62 +124,78 @@ export default function DashboardOverview({ onNavigate }) {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1 */}
-        <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        {/* Card 1: Registered Schools */}
+        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs hover:border-slate-300 transition">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Registered Schools</span>
-            <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <School className="w-5 h-5" />
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Registered Schools</span>
+            <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+              <School className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-3">{schools.length}</div>
-          <div className="text-xs text-slate-500 mt-1 flex items-center gap-1">
-            <span className="text-emerald-600 font-semibold">Affiliations:</span> CBSE & ICSE
-          </div>
+          <div className="text-2xl font-bold text-slate-900 mt-2.5">{schools.length}</div>
+          <div className="text-[11px] text-slate-500 mt-1">Affiliations: CBSE &amp; ICSE</div>
         </div>
 
-        {/* Card 2 */}
-        <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition">
+        {/* Card 2: Inventory Books */}
+        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs hover:border-slate-300 transition">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Inventory Books</span>
-            <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-              <BookOpen className="w-5 h-5" />
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Inventory Books</span>
+            <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+              <BookOpen className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-3">{bookReportSummary.total_books || totalStock} Total</div>
-          <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <div className="text-2xl font-bold text-slate-900 mt-2.5">{bookReportSummary.total_books || totalStock} Total</div>
+          <div className="text-[11px] text-slate-500 mt-1 flex flex-wrap items-center gap-x-1.5">
             <span><strong className="text-emerald-600">{totalStock}</strong> left</span>
-            <span>&bull; <strong className="text-indigo-600">{bookReportSummary.sold_books || 0}</strong> sold</span>
+            <span>&bull; <strong className="text-slate-700">{bookReportSummary.sold_books || 0}</strong> sold</span>
             <span>&bull; <strong className="text-amber-600">{bookReportSummary.due_books || 0}</strong> due</span>
           </div>
         </div>
 
-        {/* Card 3 */}
-        <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition">
+        {/* Card 3: Total Books Price (Inventory Valuation) */}
+        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs hover:border-slate-300 transition">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Inventory Valuation</span>
-            <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <DollarSign className="w-5 h-5" />
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Books Value</span>
+            <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+              <DollarSign className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-3">
+          <div className="text-2xl font-bold text-slate-900 mt-2.5">
             ₹{totalValuation.toLocaleString()}
           </div>
-          <div className="text-xs text-slate-500 mt-1">Based on current unit prices</div>
+          <div className="text-[11px] text-slate-500 mt-1">Total warehouse stock price</div>
         </div>
 
-        {/* Card 4 */}
-        <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm hover:shadow-md transition">
+        {/* Card 4: Revenue Collection */}
+        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs hover:border-slate-300 transition">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Master Data</span>
-            <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Database className="w-5 h-5" />
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Revenue Collection</span>
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <TrendingUp className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-3">6 Masters</div>
-          <div className="text-xs text-emerald-600 mt-1 font-semibold flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Deletion Guard Enabled
+          <div className="text-2xl font-bold text-emerald-700 mt-2.5">
+            ₹{salesCollected.toLocaleString()}
+          </div>
+          <div className="text-[11px] text-slate-500 mt-1">
+            School Deposits: <strong className="text-slate-700">₹{totalDeposited.toLocaleString()}</strong>
+          </div>
+        </div>
+
+        {/* Card 5: School & Staff Expenses */}
+        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs hover:border-slate-300 transition">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">School &amp; Staff Expense</span>
+            <div className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center">
+              <Wallet className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="text-2xl font-bold text-red-600 mt-2.5">
+            ₹{totalExpenses.toLocaleString()}
+          </div>
+          <div className="text-[11px] text-slate-500 mt-1">
+            Staff: <strong className="text-slate-700">₹{staffExpenses.toLocaleString()}</strong> &bull; School: <strong className="text-slate-700">₹{schoolOtherExpenses.toLocaleString()}</strong>
           </div>
         </div>
       </div>
@@ -165,10 +210,10 @@ export default function DashboardOverview({ onNavigate }) {
               <p className="text-xs text-slate-500">Live reconciliation of kit fees, concessions and dues</p>
             </div>
             <button
-              onClick={() => onNavigate('students')}
-              className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1"
+              onClick={() => onNavigate('schools')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shadow-xs transition"
             >
-              <span>Manage Checklist</span>
+              <span>School Management</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -213,74 +258,61 @@ export default function DashboardOverview({ onNavigate }) {
             <h3 className="text-base font-bold text-slate-900 mb-1">Quick Actions</h3>
             <p className="text-xs text-slate-500 mb-4">Jump directly to your task</p>
 
-            <div className="space-y-2.5">
-
+            <div className="space-y-2">
               <button
                 onClick={() => onNavigate('masters-all')}
-                className="w-full p-3 rounded-lg border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 flex items-center justify-between text-left transition text-sm font-semibold text-slate-800"
+                className="w-full p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-slate-900 hover:text-white hover:border-slate-900 flex items-center justify-between text-left transition text-xs font-semibold text-slate-800 group"
               >
                 <div className="flex items-center gap-2.5">
-                  <Database className="w-4 h-4 text-amber-600" />
-                  <span>Configure 6 Master Tables</span>
+                  <Database className="w-4 h-4 text-slate-500 group-hover:text-white transition" />
+                  <span>Master Data</span>
                 </div>
-                <ArrowUpRight className="w-4 h-4 text-slate-400" />
+                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-white transition" />
               </button>
 
               <button
                 onClick={() => onNavigate('books')}
-                className="w-full p-3 rounded-lg border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 flex items-center justify-between text-left transition text-sm font-semibold text-slate-800"
+                className="w-full p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-slate-900 hover:text-white hover:border-slate-900 flex items-center justify-between text-left transition text-xs font-semibold text-slate-800 group"
               >
                 <div className="flex items-center gap-2.5">
-                  <BookOpen className="w-4 h-4 text-emerald-600" />
-                  <span>Manage Books & Excel Upload</span>
+                  <BookOpen className="w-4 h-4 text-slate-500 group-hover:text-white transition" />
+                  <span>Warehouse Management</span>
                 </div>
-                <ArrowUpRight className="w-4 h-4 text-slate-400" />
+                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-white transition" />
               </button>
 
               <button
                 onClick={() => onNavigate('schools')}
-                className="w-full p-3 rounded-lg border border-indigo-200 hover:border-indigo-400 hover:bg-indigo-50/50 flex items-center justify-between text-left transition text-sm font-semibold text-slate-800"
+                className="w-full p-2.5 rounded-lg border border-slate-900 bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-between text-left transition text-xs font-semibold shadow-xs"
               >
                 <div className="flex items-center gap-2.5">
-                  <School className="w-4 h-4 text-indigo-600" />
-                  <span>Manage School (Bundles, Stock &amp; Reports)</span>
+                  <School className="w-4 h-4 text-white" />
+                  <span>School Management</span>
                 </div>
-                <ArrowUpRight className="w-4 h-4 text-slate-400" />
+                <ArrowUpRight className="w-4 h-4 text-slate-300" />
               </button>
 
               <button
-                onClick={() => onNavigate('students')}
-                className="w-full p-3 rounded-lg border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 flex items-center justify-between text-left transition text-sm font-semibold text-slate-800"
+                onClick={() => onNavigate('reports')}
+                className="w-full p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-slate-900 hover:text-white hover:border-slate-900 flex items-center justify-between text-left transition text-xs font-semibold text-slate-800 group"
               >
                 <div className="flex items-center gap-2.5">
-                  <Users className="w-4 h-4 text-indigo-600" />
-                  <span>Student Rosters & Checklist</span>
+                  <BarChart3 className="w-4 h-4 text-slate-500 group-hover:text-white transition" />
+                  <span>Reports Management</span>
                 </div>
-                <ArrowUpRight className="w-4 h-4 text-slate-400" />
+                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-white transition" />
               </button>
 
               <button
-                onClick={() => onNavigate('school-books-report')}
-                className="w-full p-3 rounded-lg border border-amber-200 hover:border-amber-400 hover:bg-amber-50/50 flex items-center justify-between text-left transition text-sm font-semibold text-slate-800"
+                onClick={() => onNavigate('settings')}
+                className="w-full p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-slate-900 hover:text-white hover:border-slate-900 flex items-center justify-between text-left transition text-xs font-semibold text-slate-800 group"
               >
                 <div className="flex items-center gap-2.5">
-                  <BarChart3 className="w-4 h-4 text-amber-600" />
-                  <span>Bundle &amp; Due Book Report</span>
+                  <UserCog className="w-4 h-4 text-slate-500 group-hover:text-white transition" />
+                  <span>Setting Management</span>
                 </div>
-                <ArrowUpRight className="w-4 h-4 text-slate-400" />
+                <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-white transition" />
               </button>
-
-              <button
-                onClick={() => onNavigate('users')}
-                className="w-full p-3 rounded-lg border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 flex items-center justify-between text-left transition text-sm font-semibold text-slate-800"
-              >
-                <div className="flex items-center gap-2.5">
-                  <UserCog className="w-4 h-4 text-emerald-600" />
-                  <span>Manage Staff &amp; Users</span>
-                </div>
-                <ArrowUpRight className="w-4 h-4 text-slate-400" />
-              </button>
-
             </div>
           </div>
         </div>

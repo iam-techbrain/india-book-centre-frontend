@@ -18,15 +18,24 @@ import {
   Search,
   Users,
   Wallet,
-  UserCheck
+  UserCheck,
+  BookOpen,
+  ArrowRight
 } from 'lucide-react';
 import { schoolsAPI, mastersAPI, studentsAPI, reportsAPI, bundlesAPI, authAPI } from '../../services/api';
 import BundlesManager from '../bundles/BundlesManager';
 import SchoolWiseBooksReport from '../reports/SchoolWiseBooksReport';
 import SchoolAccountPanel from './SchoolAccountPanel';
+import StudentsManager from '../students/StudentsManager';
 
-// Manage School workspace: Schools overview, School Bundles, School-Wise Report & Bundle Logs
-export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
+function slugifySchoolName(name) {
+  return String(name || 'school')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+// Manage School workspace: Schools overview, School Hub, Bundles, Account, Reports, Logs & Students
+export default function SchoolsManager({ initialTab = 'schools', currentPath = '', onNavigate }) {
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState(initialTab || 'schools');
@@ -55,6 +64,34 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
   });
   const boardTypesList = mastersData?.board_types || [];
   const curriculumsList = mastersData?.curriculums || [];
+  const classesList = mastersData?.classes || [];
+
+  // Register Student Modal State (inside Upload Student view)
+  const [isRegStudentOpen, setIsRegStudentOpen] = useState(false);
+  const [regStudentForm, setRegStudentForm] = useState({
+    class_id: 1,
+    section_id: 1,
+    student_id: '',
+    student_name: '',
+    father_name: '',
+    email: ''
+  });
+  const [regStudentError, setRegStudentError] = useState(null);
+
+  const registerStudentMutation = useMutation({
+    mutationFn: async (payload) => studentsAPI.create(payload),
+    onSuccess: (res) => {
+      setRegStudentError(null);
+      setIsRegStudentOpen(false);
+      setSuccessMsg(res?.message || 'Student registered successfully');
+      queryClient.invalidateQueries({ queryKey: ['students-roster'] });
+      queryClient.invalidateQueries({ queryKey: ['school-wise-students-list'] });
+      queryClient.invalidateQueries({ queryKey: ['school-books-report'] });
+    },
+    onError: (err) => {
+      setRegStudentError(err?.message || 'Failed to register student');
+    }
+  });
 
   const { data: staffUsers = [] } = useQuery({
     queryKey: ['staff-users'],
@@ -149,27 +186,53 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
     return acc;
   }, {});
 
-  const handleOpenSchoolBundles = (schoolId = 'ALL') => {
-    setFocusedSchoolId(schoolId ? String(schoolId) : 'ALL');
-    setActiveTab('bundles');
+  const handleOpenSchoolAction = (schoolObj, action = 'manage') => {
+    const targetSchool = schoolObj || focusedSchoolObj;
+    if (!targetSchool) {
+      setActiveTab('schools');
+      if (onNavigate) onNavigate('schools', '/manage-schools');
+      return;
+    }
+    setFocusedSchoolId(String(targetSchool.id));
+    setActiveTab(action);
+    const slug = slugifySchoolName(targetSchool.name || targetSchool.code);
+    if (onNavigate) {
+      onNavigate('schools', `/manageschool/${slug}/${action}`);
+    }
   };
 
-  const handleOpenSchoolReport = (schoolId = 'ALL') => {
-    setFocusedSchoolId(schoolId ? String(schoolId) : 'ALL');
-    setActiveTab('report');
-  };
-
-  const handleOpenBundleLogs = (schoolId = 'ALL') => {
-    setFocusedSchoolId(schoolId ? String(schoolId) : 'ALL');
-    setActiveTab('logs');
-  };
-
-  const handleOpenSchoolAccount = (schoolId = 'ALL') => {
-    setFocusedSchoolId(schoolId ? String(schoolId) : 'ALL');
-    setActiveTab('account');
+  const handleBackToSchools = () => {
+    setFocusedSchoolId('ALL');
+    setActiveTab('schools');
+    if (onNavigate) {
+      onNavigate('schools', '/manage-schools');
+    }
   };
 
   const focusedSchoolObj = schools.find((s) => String(s.id) === String(focusedSchoolId)) || null;
+
+  // Sync URL /manageschool/:schoolSlug/:action with activeTab & focusedSchoolId
+  useEffect(() => {
+    if (!currentPath || !currentPath.startsWith('/manageschool/')) {
+      if (currentPath === '/manage-schools' && activeTab !== 'schools' && initialTab === 'schools') {
+        setActiveTab('schools');
+      }
+      return;
+    }
+    const parts = currentPath.replace(/^\/+|\/+$/g, '').split('/');
+    // parts: ['manageschool', schoolSlug, action]
+    if (parts.length >= 2 && schools.length > 0) {
+      const slug = parts[1].toLowerCase();
+      const action = parts[2] || 'manage';
+      const matched = schools.find(
+        (s) => slugifySchoolName(s.name) === slug || slugifySchoolName(s.code) === slug
+      );
+      if (matched) {
+        setFocusedSchoolId(String(matched.id));
+        setActiveTab(action);
+      }
+    }
+  }, [currentPath, schools]);
   const filteredSchools = schools.filter((s) => {
     if (!schoolSearch.trim()) return true;
     const q = schoolSearch.trim().toLowerCase();
@@ -331,18 +394,15 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="w-full space-y-4">
       {/* Header: Main Schools View OR Prominent Back Bar for Sub-views */}
       {activeTab === 'schools' ? (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-              <School className="w-6 h-6 text-indigo-600" />
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+              <School className="w-5 h-5 text-slate-700" />
               <span>Manage School</span>
             </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Select a school card to open its Bundles, School Stock, or Reports &amp; Logs.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -354,40 +414,9 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
 
-            <a
-              href={studentsAPI.downloadTemplate()}
-              download="student_add_template.xlsx"
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 text-xs font-semibold shadow-sm transition"
-              title="Download Student Add Template"
-            >
-              <Download className="w-3.5 h-3.5 text-slate-500" />
-              <span>Student Add Template</span>
-            </a>
-
-            <button
-              onClick={() => {
-                setUploadStatus(null);
-                setUploadFile(null);
-                if (schools.length > 0) setUploadSchoolId(schools[0].id);
-                setIsUploadOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold shadow-sm transition"
-            >
-              <Upload className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Upload Roster</span>
-            </button>
-
-            <button
-              onClick={() => handleOpenSchoolAccount('ALL')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold shadow-sm transition"
-            >
-              <Wallet className="w-3.5 h-3.5 text-emerald-600" />
-              <span>School Accounts</span>
-            </button>
-
             <button
               onClick={handleOpenAddModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-sm transition active:scale-95"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs shadow-xs transition active:scale-95"
             >
               <Plus className="w-4 h-4" />
               <span>Register School</span>
@@ -399,28 +428,50 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => setActiveTab('schools')}
+              onClick={() => {
+                if (activeTab === 'manage') {
+                  handleBackToSchools();
+                } else {
+                  handleOpenSchoolAction(focusedSchoolObj, 'manage');
+                }
+              }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition active:scale-95"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Back to Manage School</span>
+              <span>
+                {activeTab === 'manage'
+                  ? 'Back to Register School'
+                  : `Back to ${focusedSchoolObj ? focusedSchoolObj.name : 'School Manage'}`}
+              </span>
             </button>
 
             <div>
               <div className="flex items-center gap-2">
                 {focusedSchoolObj && (
-                  <span className="px-2 py-0.5 rounded bg-indigo-600 text-white font-mono text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded bg-slate-900 text-white font-mono text-[10px] font-semibold">
                     {focusedSchoolObj.code}
                   </span>
                 )}
                 <h1 className="text-base sm:text-lg font-extrabold text-slate-900">
-                  {activeTab === 'bundles'
-                    ? 'Book Bundles & Kits'
-                    : activeTab === 'report'
-                      ? 'School Wise Report'
-                      : activeTab === 'account'
-                        ? 'School Account & Books Report'
-                        : 'Bundle Logs'}
+                  {activeTab === 'manage'
+                    ? (focusedSchoolObj ? focusedSchoolObj.name : 'Manage School')
+                    : activeTab === 'create-bundle'
+                      ? 'Create Bundle'
+                      : activeTab === 'bundles'
+                        ? 'Manage Bundles'
+                        : activeTab === 'reports' || activeTab === 'report'
+                          ? 'Manage Reports'
+                          : activeTab === 'account'
+                            ? 'Manage Account'
+                            : activeTab === 'logs'
+                              ? 'Manage Logs'
+                              : activeTab === 'upload-student'
+                                ? 'Upload Student Roster'
+                                : activeTab === 'view-students'
+                                  ? 'View Students'
+                                  : activeTab === 'distribute-books'
+                                    ? 'Distribute Books'
+                                    : 'Manage School'}
                 </h1>
               </div>
               <p className="text-xs text-slate-500">
@@ -429,21 +480,6 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
                   : 'All Affiliated Schools'}
               </p>
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={focusedSchoolId}
-              onChange={(e) => setFocusedSchoolId(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50/50 text-indigo-900 text-xs font-bold outline-none"
-            >
-              <option value="ALL">All Schools</option>
-              {schools.map((s) => (
-                <option key={s.id} value={String(s.id)}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </select>
           </div>
         </div>
       )}
@@ -494,6 +530,156 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
         </div>
       )}
 
+      {activeTab === 'manage' && focusedSchoolObj && (() => {
+        const stats = getDispatchStats(focusedSchoolObj);
+        const bkStats = bookStatsBySchool[focusedSchoolObj.id] || {
+          total_books: 0,
+          remaining_books: 0,
+          sold_books: 0,
+          due_books: 0
+        };
+        const bundleCount = bundleCountBySchool[focusedSchoolObj.id] || 0;
+
+        const actionCards = [
+          {
+            key: 'upload-student',
+            title: 'Upload Student',
+            subtitle: 'Excel roster import, template & register student',
+            icon: Upload,
+            color: 'bg-slate-100 text-slate-800 border-slate-200 hover:border-slate-400',
+            badge: null
+          },
+          {
+            key: 'bundles',
+            title: 'Manage Bundles',
+            subtitle: 'Create, view, pack & edit bundles',
+            icon: Package,
+            color: 'bg-slate-100 text-slate-800 border-slate-200 hover:border-slate-400',
+            badge: `${bundleCount} Bundles`
+          },
+          {
+            key: 'view-students',
+            title: 'School-Wise Student List',
+            subtitle: 'Enrolled student directory',
+            icon: Users,
+            color: 'bg-slate-100 text-slate-800 border-slate-200 hover:border-slate-400',
+            badge: `${stats.enrolledStudents} Students`
+          },
+          {
+            key: 'distribute-books',
+            title: 'Class Checklist & Fee Entry',
+            subtitle: 'Distribute books, bundles & bills',
+            icon: BookOpen,
+            color: 'bg-slate-100 text-slate-800 border-slate-200 hover:border-slate-400',
+            badge: `${stats.pending} Pending`
+          },
+          {
+            key: 'account',
+            title: 'Manage Account',
+            subtitle: 'School ledger, payouts & dues',
+            icon: Wallet,
+            color: 'bg-slate-100 text-slate-800 border-slate-200 hover:border-slate-400',
+            badge: null
+          },
+          {
+            key: 'reports',
+            title: 'Manage Reports',
+            subtitle: 'Item stock, sold & remaining',
+            icon: BarChart3,
+            color: 'bg-slate-100 text-slate-800 border-slate-200 hover:border-slate-400',
+            badge: `${bkStats.total_books} Items`
+          },
+          {
+            key: 'logs',
+            title: 'Manage Logs',
+            subtitle: 'Bundle & issue audit history',
+            icon: History,
+            color: 'bg-slate-100 text-slate-800 border-slate-200 hover:border-slate-400',
+            badge: null
+          }
+        ];
+
+        return (
+          <div className="space-y-5">
+            {/* Selected School Summary Strip */}
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-center">
+                <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                  <div className="text-[10px] uppercase font-semibold text-slate-500">Students</div>
+                  <div className="text-base font-extrabold text-slate-900">{stats.enrolledStudents}</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-100">
+                  <div className="text-[10px] uppercase font-semibold text-emerald-700">Delivered</div>
+                  <div className="text-base font-extrabold text-emerald-700">{stats.delivered}</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-100">
+                  <div className="text-[10px] uppercase font-semibold text-amber-700">Pending</div>
+                  <div className="text-base font-extrabold text-amber-700">{stats.pending}</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-blue-50 border border-blue-100">
+                  <div className="text-[10px] uppercase font-semibold text-blue-700">Total Items</div>
+                  <div className="text-base font-extrabold text-blue-900">{bkStats.total_books}</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-indigo-50 border border-indigo-100">
+                  <div className="text-[10px] uppercase font-semibold text-indigo-700">Sold</div>
+                  <div className="text-base font-extrabold text-indigo-800">{bkStats.sold_books}</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-100">
+                  <div className="text-[10px] uppercase font-semibold text-emerald-700">Remaining</div>
+                  <div className="text-base font-extrabold text-emerald-800">{bkStats.remaining_books}</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-100">
+                  <div className="text-[10px] uppercase font-semibold text-amber-700">Due</div>
+                  <div className="text-base font-extrabold text-amber-800">{bkStats.due_books}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Action Cards Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {actionCards.map((card) => {
+                const IconComp = card.icon;
+                return (
+                  <button
+                    key={card.key}
+                    type="button"
+                    onClick={() => handleOpenSchoolAction(focusedSchoolObj, card.key)}
+                    className={`text-left p-5 rounded-xl bg-white border border-slate-200 hover:shadow-md transition group flex flex-col justify-between gap-4 ${card.color.split(' ').filter((c) => c.startsWith('hover:')).join(' ')}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className={`w-11 h-11 rounded-xl border flex items-center justify-center ${card.color.split(' ').filter((c) => !c.startsWith('hover:')).join(' ')}`}>
+                        <IconComp className="w-5 h-5" />
+                      </div>
+                      {card.badge && (
+                        <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
+                          {card.badge}
+                        </span>
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-sm font-extrabold text-slate-900 flex items-center justify-between">
+                        <span>{card.title}</span>
+                        <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition" />
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1">{card.subtitle}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
+      {activeTab === 'create-bundle' && (
+        <BundlesManager
+          initialSchoolFilter={focusedSchoolId}
+          initialTab="bundles"
+          embedded
+          autoOpenCreate
+        />
+      )}
+
       {activeTab === 'bundles' && (
         <BundlesManager
           initialSchoolFilter={focusedSchoolId}
@@ -502,7 +688,7 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
         />
       )}
 
-      {activeTab === 'report' && (
+      {(activeTab === 'report' || activeTab === 'reports') && (
         <SchoolWiseBooksReport
           initialSchoolFilter={focusedSchoolId}
           embedded
@@ -518,7 +704,114 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
       )}
 
       {activeTab === 'account' && (
-        <SchoolAccountPanel initialSchoolFilter={focusedSchoolId} />
+        <SchoolAccountPanel initialSchoolFilter={focusedSchoolId} embedded />
+      )}
+
+      {activeTab === 'upload-student' && focusedSchoolObj && (
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm w-full space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Upload Students — {focusedSchoolObj.name} ({focusedSchoolObj.code})
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Download the Excel template, upload student roster, or register an individual student.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={studentsAPI.downloadTemplate()}
+                download="student_add_template.xlsx"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 text-xs font-semibold shadow-xs transition"
+              >
+                <Download className="w-3.5 h-3.5 text-slate-500" />
+                <span>Student Add Template</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setRegStudentError(null);
+                  setRegStudentForm({
+                    class_id: classesList[0]?.id || 1,
+                    section_id: 1,
+                    student_id: '',
+                    student_name: '',
+                    father_name: '',
+                    email: ''
+                  });
+                  setIsRegStudentOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shadow-xs transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Register Student</span>
+              </button>
+            </div>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!uploadFile) return;
+              setUploadStatus(null);
+              uploadRosterMutation.mutate({
+                schoolId: focusedSchoolObj.id,
+                file: uploadFile
+              });
+            }}
+            className="space-y-4"
+          >
+            <div className="p-4 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/60 space-y-2">
+              <label className="block text-xs font-semibold text-slate-700">
+                Select Student Excel File (.xlsx / .xls / .csv)
+              </label>
+              <input
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                required
+                onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
+              />
+            </div>
+
+            {uploadStatus && (
+              <div className={`p-3 rounded-lg text-xs font-semibold ${
+                uploadStatus.type === 'success'
+                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  : 'bg-red-50 text-red-800 border border-red-200'
+              }`}>
+                {uploadStatus.message}
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={uploadRosterMutation.isPending || !uploadFile}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shadow-xs disabled:opacity-50"
+              >
+                <Upload className="w-4 h-4" />
+                <span>{uploadRosterMutation.isPending ? 'Uploading...' : 'Upload Student Roster'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {activeTab === 'view-students' && (
+        <StudentsManager
+          initialTab="school-list"
+          initialSchoolId={focusedSchoolId}
+          embedded
+        />
+      )}
+
+      {activeTab === 'distribute-books' && (
+        <StudentsManager
+          initialTab="checklist"
+          initialSchoolId={focusedSchoolId}
+          embedded
+        />
       )}
 
       {activeTab === 'schools' && (
@@ -560,7 +853,8 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
                 return (
                   <div
                     key={`report-${school.id}`}
-                    className="p-5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-indigo-300 hover:shadow-md transition space-y-4"
+                    onClick={() => handleOpenSchoolAction(school, 'manage')}
+                    className="p-5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-indigo-400 hover:shadow-md transition space-y-4 cursor-pointer group"
                   >
                     {/* Card Header with Board Badge & Edit School Button */}
                     <div className="flex items-start justify-between gap-3">
@@ -585,7 +879,7 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
                         <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-800">
                           {school.board_type} &bull; {school.curriculum}
                         </span>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
                             onClick={() => handleOpenEditModal(school)}
@@ -623,19 +917,19 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
                       </div>
                     </div>
 
-                    {/* Row 2: School Book Stock Breakdown (Total, Remaining, Sold, Due) */}
+                    {/* Row 2: School Item Stock Breakdown (Total Items, Sold, Remaining, Due) */}
                     <div className="grid grid-cols-4 gap-1.5 text-center">
                       <div className="p-2 rounded-lg bg-blue-50/70 border border-blue-100">
-                        <div className="text-[9px] uppercase font-bold text-blue-700">Total Books</div>
+                        <div className="text-[9px] uppercase font-bold text-blue-700">Total Items</div>
                         <div className="text-sm font-extrabold text-blue-900">{bkStats.total_books}</div>
-                      </div>
-                      <div className="p-2 rounded-lg bg-emerald-50/70 border border-emerald-100">
-                        <div className="text-[9px] uppercase font-bold text-emerald-700">Remaining</div>
-                        <div className="text-sm font-extrabold text-emerald-800">{bkStats.remaining_books}</div>
                       </div>
                       <div className="p-2 rounded-lg bg-indigo-50/70 border border-indigo-100">
                         <div className="text-[9px] uppercase font-bold text-indigo-700">Sold</div>
                         <div className="text-sm font-extrabold text-indigo-800">{bkStats.sold_books}</div>
+                      </div>
+                      <div className="p-2 rounded-lg bg-emerald-50/70 border border-emerald-100">
+                        <div className="text-[9px] uppercase font-bold text-emerald-700">Remaining</div>
+                        <div className="text-sm font-extrabold text-emerald-800">{bkStats.remaining_books}</div>
                       </div>
                       <div className="p-2 rounded-lg bg-amber-50/70 border border-amber-100">
                         <div className="text-[9px] uppercase font-bold text-amber-700">Due</div>
@@ -657,82 +951,16 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
                       </div>
                     </div>
 
-                    {/* School Card Direct Connections: Bundles, Account, School Report, Bundle Logs */}
                     {school.bundle_employee_name && (
                       <div className="flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700 bg-indigo-50/70 px-2.5 py-1 rounded-lg border border-indigo-100">
                         <UserCheck className="w-3.5 h-3.5 shrink-0" />
                         <span>Bundle Employee: {school.bundle_employee_name}</span>
                       </div>
                     )}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200/80">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSchoolBundles(school.id)}
-                        className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-2xs transition"
-                      >
-                        <Package className="w-3.5 h-3.5" />
-                        <span>Bundles ({bundleCount})</span>
-                      </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSchoolAccount(school.id)}
-                        className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold transition"
-                      >
-                        <Wallet className="w-3.5 h-3.5" />
-                        <span>Account</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSchoolReport(school.id)}
-                        className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition"
-                      >
-                        <BarChart3 className="w-3.5 h-3.5" />
-                        <span>Report</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleOpenBundleLogs(school.id)}
-                        className="inline-flex items-center justify-center gap-1 px-2 py-2 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-[11px] font-bold transition"
-                      >
-                        <History className="w-3.5 h-3.5" />
-                        <span>Logs</span>
-                      </button>
-                    </div>
-
-                    {/* Bottom Bar: View Students & Upload Roster */}
-                    <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onNavigate) {
-                            onNavigate('students');
-                          } else {
-                            window.location.href = '/manage-students';
-                          }
-                        }}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 transition group"
-                      >
-                        <Users className="w-3.5 h-3.5" />
-                        <span>View Students ({stats.enrolledStudents})</span>
-                        <span className="group-hover:translate-x-0.5 transition-transform">&rarr;</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUploadStatus(null);
-                          setUploadFile(null);
-                          setUploadSchoolId(school.id);
-                          setIsUploadOpen(true);
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition"
-                      >
-                        <Upload className="w-3 h-3 text-indigo-600" />
-                        <span>Upload Roster</span>
-                      </button>
+                    <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between text-xs font-bold text-indigo-600">
+                      <span>Click card to Manage School (Bundles, Account, Reports, Students)</span>
+                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                     </div>
                   </div>
                 );
@@ -1055,6 +1283,143 @@ export default function SchoolsManager({ initialTab = 'schools', onNavigate }) {
                 >
                   {uploadRosterMutation.isPending && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                   <span>{uploadRosterMutation.isPending ? 'Processing...' : 'Upload & Enroll Students'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Register Student Modal (from Upload Student view) */}
+      {isRegStudentOpen && focusedSchoolObj && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-6 max-w-md w-full space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Register Student</h3>
+                <p className="text-xs text-slate-500">{focusedSchoolObj.name} ({focusedSchoolObj.code})</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRegStudentOpen(false)}
+                className="text-slate-400 hover:text-slate-700 font-bold text-lg leading-none"
+              >
+                &times;
+              </button>
+            </div>
+
+            {regStudentError && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                {regStudentError}
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setRegStudentError(null);
+                registerStudentMutation.mutate({
+                  school_id: focusedSchoolObj.id,
+                  class_id: parseInt(regStudentForm.class_id) || 1,
+                  section_id: parseInt(regStudentForm.section_id) || 1,
+                  student_id: regStudentForm.student_id.trim(),
+                  student_name: regStudentForm.student_name.trim(),
+                  father_name: regStudentForm.father_name.trim(),
+                  email: regStudentForm.email.trim() || null
+                });
+              }}
+              className="space-y-3"
+            >
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Class *</label>
+                  <select
+                    required
+                    value={regStudentForm.class_id}
+                    onChange={(e) => setRegStudentForm({ ...regStudentForm, class_id: parseInt(e.target.value) || 1 })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
+                  >
+                    {classesList.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Section</label>
+                  <select
+                    value={regStudentForm.section_id}
+                    onChange={(e) => setRegStudentForm({ ...regStudentForm, section_id: parseInt(e.target.value) || 1 })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
+                  >
+                    <option value={1}>Sec A</option>
+                    <option value={2}>Sec B</option>
+                    <option value={3}>Sec C</option>
+                    <option value={4}>Sec D</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Student ID *</label>
+                <input
+                  type="text"
+                  required
+                  value={regStudentForm.student_id}
+                  onChange={(e) => setRegStudentForm({ ...regStudentForm, student_id: e.target.value })}
+                  placeholder="Enter Student ID"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none uppercase font-mono placeholder:normal-case"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Student Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={regStudentForm.student_name}
+                  onChange={(e) => setRegStudentForm({ ...regStudentForm, student_name: e.target.value })}
+                  placeholder="Enter Student Name"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Father Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={regStudentForm.father_name}
+                  onChange={(e) => setRegStudentForm({ ...regStudentForm, father_name: e.target.value })}
+                  placeholder="Enter Father Name"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Email (Optional)</label>
+                <input
+                  type="email"
+                  value={regStudentForm.email}
+                  onChange={(e) => setRegStudentForm({ ...regStudentForm, email: e.target.value })}
+                  placeholder="Enter Email"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsRegStudentOpen(false)}
+                  className="px-3 py-2 rounded-lg text-xs text-slate-600 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={registerStudentMutation.isPending}
+                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm disabled:opacity-50"
+                >
+                  {registerStudentMutation.isPending ? 'Registering...' : 'Register Student'}
                 </button>
               </div>
             </form>

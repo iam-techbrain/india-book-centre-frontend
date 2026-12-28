@@ -4,10 +4,8 @@ import {
   Database,
   BookOpen,
   School,
-  GraduationCap,
   ChevronDown,
   ChevronRight,
-  LogOut,
   Tag,
   Bookmark,
   Layers,
@@ -15,26 +13,27 @@ import {
   FileText,
   UserCog,
   Compass,
-  Home,
   X,
-  Download,
-  BarChart3
+  BarChart3,
+  Settings,
+  Globe
 } from 'lucide-react';
-import PwaInstallModal from '../common/PwaInstallModal';
-import { APP_NAME } from '../../config/appConfig';
+import { useAppBranding, LANDING_APP_NAME } from '../../config/appConfig';
 
+// Shadcn-inspired collapsible sidebar navigation
 export default function Sidebar({
   currentView,
   setCurrentView,
-  onLogout,
   onGoHome,
   isOpen = false,
-  onClose
+  onClose,
+  collapsed = false
 }) {
+  const { appShortName } = useAppBranding();
+  const APP_NAME = LANDING_APP_NAME;
   const [mastersOpen, setMastersOpen] = useState(
     currentView.startsWith('masters-') || currentView === 'masters'
   );
-  const [showInstallModal, setShowInstallModal] = useState(false);
 
   useEffect(() => {
     if (currentView.startsWith('masters')) {
@@ -43,136 +42,153 @@ export default function Sidebar({
   }, [currentView]);
 
   const masterSublinks = [
-    { id: 'masters-item-types', label: 'Item Types', icon: <Tag className="w-4 h-4" /> },
-    { id: 'masters-classes', label: 'Classes (1-12)', icon: <Layers className="w-4 h-4" /> },
-    { id: 'masters-subjects', label: 'Subjects', icon: <Bookmark className="w-4 h-4" /> },
-    { id: 'masters-publishers', label: 'Authors / Publishers', icon: <Building2 className="w-4 h-4" /> },
-    { id: 'masters-boards', label: 'Board Types (CBSE/ICSE)', icon: <Compass className="w-4 h-4" /> },
-    { id: 'masters-curriculums', label: 'Curriculums (NCERT)', icon: <FileText className="w-4 h-4" /> }
+    { id: 'masters-item-types', label: 'Item Types', icon: <Tag className="w-3.5 h-3.5" /> },
+    { id: 'masters-classes', label: 'Classes (1-12)', icon: <Layers className="w-3.5 h-3.5" /> },
+    { id: 'masters-subjects', label: 'Subjects', icon: <Bookmark className="w-3.5 h-3.5" /> },
+    { id: 'masters-publishers', label: 'Authors / Publishers', icon: <Building2 className="w-3.5 h-3.5" /> },
+    { id: 'masters-boards', label: 'Board Types', icon: <Compass className="w-3.5 h-3.5" /> },
+    { id: 'masters-curriculums', label: 'Curriculums', icon: <FileText className="w-3.5 h-3.5" /> }
   ];
 
   const mainNav = [
-    { id: 'dashboard', label: 'Dashboard & Reports', icon: <LayoutDashboard className="w-5 h-5" /> },
-    { id: 'books', label: 'Manage Books & Items', icon: <BookOpen className="w-5 h-5" /> },
-    { id: 'schools', label: 'Manage School', icon: <School className="w-5 h-5" /> },
-    { id: 'students', label: 'Manage Students & Checklist', icon: <GraduationCap className="w-5 h-5" /> },
-    { id: 'school-books-report', label: 'Bundle & Book Reports', icon: <BarChart3 className="w-5 h-5" /> },
-    { id: 'users', label: 'Manage Staff & Users', icon: <UserCog className="w-5 h-5" /> }
+    { id: 'books', label: 'Stock Management', icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'schools', label: 'School Management', icon: <School className="w-4 h-4" /> },
+    { id: 'reports', label: 'Reports Management', icon: <Globe className="w-4 h-4" /> },
+    { id: 'settings', label: 'Setting Management', icon: <Settings className="w-4 h-4" /> }
   ];
 
   const handleNavClick = (viewId) => {
     setCurrentView(viewId);
-    if (onClose) onClose(); // Auto-close drawer on mobile
+    if (onClose) onClose();
   };
 
   return (
     <>
-      {/* Mobile Backdrop Overlay */}
       {isOpen && (
         <div
           onClick={onClose}
-          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 md:hidden transition-opacity duration-200"
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 md:hidden transition-opacity duration-200"
           aria-hidden="true"
         />
       )}
 
-      {/* Sidebar Container: Drawer on Mobile, Fixed Column on Desktop */}
       <aside
-        className={`fixed md:relative inset-y-0 left-0 z-50 w-72 md:w-64 bg-white text-slate-700 flex flex-col shrink-0 border-r border-slate-200 select-none shadow-xl md:shadow-xs transform transition-transform duration-300 ease-in-out ${
-          isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
-        }`}
+        className={`fixed md:relative inset-y-0 left-0 z-50 bg-white text-slate-700 flex flex-col shrink-0 border-r border-slate-200 select-none transition-all duration-200 ${
+          collapsed ? 'md:w-16 w-64' : 'w-64'
+        } ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
       >
         {/* Brand Header */}
-        <div className="h-16 px-5 border-b border-slate-100 flex items-center justify-between">
-          <div className="flex items-center space-x-2.5 cursor-pointer" onClick={() => { onGoHome(); if (onClose) onClose(); }}>
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-md shadow-blue-500/20">
-              <BookOpen className="w-5 h-5" />
+        <div className="h-14 px-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+          <div
+            className="flex items-center gap-2.5 cursor-pointer min-w-0"
+            onClick={() => { onGoHome(); if (onClose) onClose(); }}
+            title={APP_NAME}
+          >
+            <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+              <BookOpen className="w-4 h-4" />
             </div>
-            <div>
-              <h1 className="text-sm font-extrabold text-slate-900 tracking-tight leading-none">{APP_NAME}</h1>
-              <span className="text-[10px] text-blue-600 font-bold uppercase tracking-wider">Landing Page</span>
-            </div>
+            {!collapsed && (
+              <div className="min-w-0">
+                <h1 className="text-[13px] font-semibold text-slate-900 tracking-tight leading-tight truncate">
+                  {APP_NAME}
+                </h1>
+                <span className="text-[10px] text-slate-500 font-medium block truncate">
+                  {appShortName} &bull; Portal
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Close Button on Mobile Drawer */}
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 md:hidden transition"
+            className="p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 md:hidden transition"
             aria-label="Close menu"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Navigation */}
-        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 mb-1.5">
-            Core Modules
+        <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
+          {/* Overview */}
+          <div className="space-y-0.5">
+            {!collapsed && (
+              <div className="text-[11px] font-medium text-slate-400 px-2.5 pb-1">
+                Overview
+              </div>
+            )}
+            <button
+              onClick={() => handleNavClick('dashboard')}
+              title="Dashboard"
+              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] font-medium transition ${
+                currentView === 'dashboard'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              } ${collapsed ? 'justify-center' : ''}`}
+            >
+              <LayoutDashboard className="w-4 h-4 shrink-0" />
+              {!collapsed && <span className="truncate">Dashboard</span>}
+            </button>
           </div>
 
-          {/* Dashboard */}
-          <button
-            onClick={() => handleNavClick('dashboard')}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
-              currentView === 'dashboard'
-                ? 'bg-blue-50 text-blue-700 shadow-xs border border-blue-200/60'
-                : 'hover:bg-slate-50 hover:text-slate-900 text-slate-600'
-            }`}
-          >
-            <LayoutDashboard className={`w-4 h-4 ${currentView === 'dashboard' ? 'text-blue-600' : 'text-slate-400'}`} />
-            <span>Dashboard & Reports</span>
-          </button>
-
-          {/* Master Data Menu with Collapsible Sublinks */}
-          <div className="pt-2">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 mb-1">
-              Master Data Setup
-            </div>
+          {/* Configuration */}
+          <div className="space-y-0.5">
+            {!collapsed && (
+              <div className="text-[11px] font-medium text-slate-400 px-2.5 pb-1">
+                Configuration
+              </div>
+            )}
             <button
               onClick={() => {
-                setMastersOpen(!mastersOpen);
-                if (!currentView.startsWith('masters')) {
-                  setCurrentView('masters-all');
+                if (collapsed) {
+                  handleNavClick('masters-all');
+                } else {
+                  setMastersOpen(!mastersOpen);
+                  if (!currentView.startsWith('masters')) {
+                    setCurrentView('masters-all');
+                  }
                 }
               }}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+              title="Master Data"
+              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition ${
                 currentView.startsWith('masters')
-                  ? 'bg-slate-100 text-slate-900'
-                  : 'hover:bg-slate-50 hover:text-slate-900 text-slate-600'
-              }`}
+                  ? 'bg-slate-100 text-slate-900 font-semibold'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              } ${collapsed ? 'justify-center' : ''}`}
             >
-              <div className="flex items-center gap-3">
-                <Database className="w-4 h-4 text-indigo-500" />
-                <span>Manage Master Data</span>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Database className="w-4 h-4 shrink-0" />
+                {!collapsed && <span className="truncate">Master Data</span>}
               </div>
-              {mastersOpen ? (
-                <ChevronDown className="w-4 h-4 text-slate-400" />
-              ) : (
-                <ChevronRight className="w-4 h-4 text-slate-400" />
+              {!collapsed && (
+                mastersOpen ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                )
               )}
             </button>
 
-            {/* Sublinks */}
-            {mastersOpen && (
-              <div className="ml-4 pl-3 border-l-2 border-slate-100 my-1 space-y-0.5">
+            {!collapsed && mastersOpen && (
+              <div className="ml-3.5 pl-2.5 border-l border-slate-200 my-1 space-y-0.5">
                 <button
                   onClick={() => handleNavClick('masters-all')}
-                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
+                  className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs font-medium transition ${
                     currentView === 'masters-all' || currentView === 'masters'
-                      ? 'text-blue-700 bg-blue-50 font-bold border border-blue-100'
-                      : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
                   }`}
                 >
-                  <span>Overview (All 6 Masters)</span>
+                  <span>All 6 Masters</span>
                 </button>
                 {masterSublinks.map((sub) => (
                   <button
                     key={sub.id}
                     onClick={() => handleNavClick(sub.id)}
-                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
+                    className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-xs font-medium transition ${
                       currentView === sub.id
-                        ? 'text-white bg-blue-600 font-bold shadow-xs'
-                        : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
                     }`}
                   >
                     {sub.icon}
@@ -184,75 +200,58 @@ export default function Sidebar({
           </div>
 
           {/* Operations */}
-          <div className="pt-3">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 mb-1.5">
-              Operations
-            </div>
-            {mainNav.slice(1).map((item) => {
+          <div className="space-y-0.5">
+            {!collapsed && (
+              <div className="text-[11px] font-medium text-slate-400 px-2.5 pb-1">
+                Operations
+              </div>
+            )}
+            {mainNav.map((item) => {
               const isActive =
                 currentView === item.id ||
                 (item.id === 'schools' && (
                   currentView === 'bundles' ||
                   currentView === 'school-dispatch'
-                ));
+                )) ||
+                (item.id === 'settings' && currentView === 'users');
               return (
                 <button
                   key={item.id}
                   onClick={() => handleNavClick(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                  title={item.label}
+                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] font-medium transition ${
                     isActive
-                      ? 'bg-blue-50 text-blue-700 shadow-xs border border-blue-200/60'
-                      : 'hover:bg-slate-50 hover:text-slate-900 text-slate-600'
-                  }`}
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  } ${collapsed ? 'justify-center' : ''}`}
                 >
-                  <span className={isActive ? 'text-blue-600' : 'text-slate-400'}>
-                    {item.icon}
-                  </span>
-                  <span className="truncate">{item.label}</span>
+                  <span className="shrink-0">{item.icon}</span>
+                  {!collapsed && <span className="truncate">{item.label}</span>}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Footer Controls */}
-        <div className="p-3 border-t border-slate-100 space-y-1">
-          {/* PWA Install Button in Sidebar */}
-          {(!window.matchMedia || !window.matchMedia('(display-mode: standalone)').matches) && (
-            <button
-              onClick={() => {
-                if (window.deferredPWAInstallPrompt) {
-                  window.deferredPWAInstallPrompt.prompt();
-                } else {
-                  setShowInstallModal(true);
-                }
-              }}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition mb-1 cursor-pointer"
-            >
-              <Download className="w-4 h-4 text-emerald-600" />
-              <span>Install Desktop App</span>
-            </button>
+        {/* Clean Shadcn Sidebar Footer */}
+        <div className="p-3 border-t border-slate-200 shrink-0">
+          {collapsed ? (
+            <div className="w-8 h-8 mx-auto rounded-md bg-slate-100 text-slate-700 flex items-center justify-center text-[10px] font-bold">
+              {appShortName}
+            </div>
+          ) : (
+            <div className="px-2 py-1.5 rounded-md bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-slate-800 truncate">{APP_NAME}</div>
+                <div className="text-[10px] text-slate-500">Multi-School Edition</div>
+              </div>
+              <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-semibold text-slate-600 shrink-0">
+                v1.0
+              </span>
+            </div>
           )}
-
-          <button
-            onClick={() => { onGoHome(); if (onClose) onClose(); }}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition"
-          >
-            <Home className="w-4 h-4 text-slate-400" />
-            <span>Back to Landing Page</span>
-          </button>
-          <button
-            onClick={() => { onLogout(); if (onClose) onClose(); }}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 transition"
-          >
-            <LogOut className="w-4 h-4 text-red-500" />
-            <span>Sign Out</span>
-          </button>
         </div>
       </aside>
-
-      {/* PWA Install Guide Modal */}
-      <PwaInstallModal isOpen={showInstallModal} onClose={() => setShowInstallModal(false)} />
     </>
   );
 }

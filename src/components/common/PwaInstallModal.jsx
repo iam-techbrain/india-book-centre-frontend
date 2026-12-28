@@ -1,8 +1,9 @@
 import React from 'react';
 import { BookOpen, X, Monitor, Smartphone, ShieldAlert } from 'lucide-react';
-import { APP_NAME } from '../../config/appConfig';
+import { useAppBranding } from '../../config/appConfig';
 
 export default function PwaInstallModal({ isOpen, onClose }) {
+  const { appName: APP_NAME } = useAppBranding();
   if (!isOpen) return null;
 
   return (

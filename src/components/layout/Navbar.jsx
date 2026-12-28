@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BookOpen, ArrowRight, LogIn, Menu, X, Download } from 'lucide-react';
 import PwaInstallModal from '../common/PwaInstallModal';
-import { APP_NAME } from '../../config/appConfig';
+import { LANDING_APP_NAME as APP_NAME } from '../../config/appConfig';
 
 export default function Navbar({ onOpenLogin, isLoggedIn, onGoToDashboard }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);

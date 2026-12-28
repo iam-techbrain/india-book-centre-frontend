@@ -28,7 +28,7 @@ const EXPENSE_CATEGORIES = [
 
 const PAYMENT_MODES = ['CASH', 'UPI', 'CARD', 'ONLINE', 'BANK_TRANSFER', 'CHEQUE'];
 
-export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
+export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL', embedded = false }) {
   const queryClient = useQueryClient();
 
   const [schoolFilter, setSchoolFilter] = useState(initialSchoolFilter || 'ALL');
@@ -226,16 +226,18 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
       {/* Filter & Action Toolbar */}
       <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={schoolFilter}
-            onChange={(e) => setSchoolFilter(e.target.value)}
-            className="px-3 py-1.5 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 text-indigo-900 font-bold outline-none"
-          >
-            <option value="ALL">All Schools</option>
-            {schoolsList.map((s) => (
-              <option key={s.id} value={String(s.id)}>{s.name} ({s.code})</option>
-            ))}
-          </select>
+          {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
+            <select
+              value={schoolFilter}
+              onChange={(e) => setSchoolFilter(e.target.value)}
+              className="px-3 py-1.5 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 text-indigo-900 font-bold outline-none"
+            >
+              <option value="ALL">All Schools</option>
+              {schoolsList.map((s) => (
+                <option key={s.id} value={String(s.id)}>{s.name} ({s.code})</option>
+              ))}
+            </select>
+          )}
           <input
             type="date"
             value={startDate}
@@ -523,19 +525,21 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL' }) {
             </div>
 
             <form onSubmit={handleTxnSubmit} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">School *</label>
-                <select
-                  required
-                  value={txnForm.school_id}
-                  onChange={(e) => setTxnForm({ ...txnForm, school_id: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-                >
-                  {schoolsList.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-                  ))}
-                </select>
-              </div>
+              {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">School *</label>
+                  <select
+                    required
+                    value={txnForm.school_id}
+                    onChange={(e) => setTxnForm({ ...txnForm, school_id: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
+                  >
+                    {schoolsList.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>

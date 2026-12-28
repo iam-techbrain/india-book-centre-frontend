@@ -40,6 +40,8 @@ api.interceptors.response.use(
 export const authAPI = {
   login: (credentials) => api.post('/auth/login', credentials),
   register: (userData) => api.post('/auth/register', userData),
+  forgotPassword: (data) => api.post('/auth/forgot-password', data),
+  resetPassword: (data) => api.post('/auth/reset-password', data),
   me: () => api.get('/auth/me'),
   getUsers: () => api.get('/auth/users')
 };
@@ -134,6 +136,14 @@ export const bundlesAPI = {
   applyToStudent: (id, data) => api.post(`/bundles/${id}/apply-to-student`, data),
   applyToClass: (id, data) => api.post(`/bundles/${id}/apply-to-class`, data),
   delete: (id) => api.delete(`/bundles/${id}`)
+};
+
+export const settingsAPI = {
+  getApp: () => api.get('/settings/app'),
+  updateApp: (data) => api.put('/settings/app', data),
+  getEmail: () => api.get('/settings/email'),
+  updateEmail: (data) => api.put('/settings/email', data),
+  testEmail: (data) => api.post('/settings/email/test', data)
 };
 
 export const schoolAccountsAPI = {

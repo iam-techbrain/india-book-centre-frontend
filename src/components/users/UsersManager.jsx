@@ -13,10 +13,10 @@ import {
   Shield,
   X
 } from 'lucide-react';
-import { usersAPI, schoolsAPI, mastersAPI } from '../../services/api';
+import { usersAPI, schoolsAPI, mastersAPI, settingsAPI } from '../../services/api';
 
 // Manage Admin & Staff accounts with School and Class assignments
-export default function UsersManager() {
+export default function UsersManager({ embedded = false }) {
   const queryClient = useQueryClient();
 
   const [errorMsg, setErrorMsg] = useState(null);
@@ -34,7 +34,8 @@ export default function UsersManager() {
     mobile_no: '',
     address: '',
     assigned_school_id: '',
-    assigned_class_ids: []
+    assigned_class_ids: [],
+    assigned_branding_uid: ''
   });
 
   const { data: users = [], isLoading: loading, refetch: refetchUsers } = useQuery({
@@ -60,6 +61,15 @@ export default function UsersManager() {
       return res.data || {};
     }
   });
+
+  const { data: appSettingsData } = useQuery({
+    queryKey: ['app-settings'],
+    queryFn: async () => {
+      const res = await settingsAPI.getApp();
+      return res.data || null;
+    }
+  });
+  const brandingProfiles = appSettingsData?.profiles || [];
   const classesList = mastersData?.classes || [];
   const rolesList = [
     { id: 1, name: 'admin' },
@@ -120,7 +130,8 @@ export default function UsersManager() {
       mobile_no: '',
       address: '',
       assigned_school_id: '',
-      assigned_class_ids: []
+      assigned_class_ids: [],
+      assigned_branding_uid: ''
     });
     setIsModalOpen(true);
   };
@@ -137,7 +148,8 @@ export default function UsersManager() {
       mobile_no: u.mobile_no || '',
       address: u.address || '',
       assigned_school_id: u.assigned_school_id ? String(u.assigned_school_id) : '',
-      assigned_class_ids: Array.isArray(u.assigned_class_ids) ? u.assigned_class_ids.map(Number) : []
+      assigned_class_ids: Array.isArray(u.assigned_class_ids) ? u.assigned_class_ids.map(Number) : [],
+      assigned_branding_uid: u.assigned_branding_uid || ''
     });
     setIsModalOpen(true);
   };
@@ -165,7 +177,8 @@ export default function UsersManager() {
       mobile_no: formData.mobile_no,
       address: formData.address,
       assigned_school_id: formData.assigned_school_id ? parseInt(formData.assigned_school_id) : null,
-      assigned_class_ids: formData.assigned_class_ids
+      assigned_class_ids: formData.assigned_class_ids,
+      assigned_branding_uid: formData.assigned_branding_uid || null
     };
     if (formData.password && formData.password.trim() !== '') {
       payload.password = formData.password;
@@ -201,36 +214,35 @@ export default function UsersManager() {
   });
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            <UserCog className="w-6 h-6 text-blue-600" />
-            <span>Manage Staff &amp; Users</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Create staff logins and assign specific Schools and Classes for field counters and dispatch tracking.
-          </p>
-        </div>
+    <div className="w-full space-y-4">
+      {/* Header (Standalone only) */}
+      {!embedded && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+              <UserCog className="w-5 h-5 text-slate-700" />
+              <span>Staff &amp; Users</span>
+            </h1>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => refetchUsers()}
-            className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
-            title="Refresh Users"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-          <button
-            onClick={handleOpenAdd}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Staff / User</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => refetchUsers()}
+              className="p-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
+              title="Refresh Users"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              onClick={handleOpenAdd}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs shadow-xs transition active:scale-95"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Staff / User</span>
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Notifications */}
       {successMsg && (
@@ -252,35 +264,61 @@ export default function UsersManager() {
         </div>
       )}
 
-      {/* Search & School Filter */}
-      <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-full md:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search name, email, school..."
-            className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-blue-500"
-          />
+      {/* Unified Users Card (Search, Filter, Action & Table) */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">Staff &amp; Users ({filteredUsers.length})</h2>
+            <p className="text-xs text-slate-500">Manage staff logins, school access &amp; branding</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-56">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search name, email, school..."
+                className="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded-md text-xs outline-none focus:ring-2 focus:ring-slate-900/10"
+              />
+            </div>
+
+            <select
+              value={schoolFilter}
+              onChange={(e) => setSchoolFilter(e.target.value)}
+              className="px-3 py-1.5 border border-slate-200 rounded-md text-xs bg-white text-slate-700 font-medium outline-none"
+            >
+              <option value="ALL">All Users ({users.length})</option>
+              <option value="UNASSIGNED">Unassigned / All-School Access</option>
+              {schoolsList.map((s) => (
+                <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+              ))}
+            </select>
+
+            {embedded && (
+              <>
+                <button
+                  onClick={() => refetchUsers()}
+                  className="p-1.5 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
+                  title="Refresh Users"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                </button>
+                <button
+                  onClick={handleOpenAdd}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs shadow-xs transition active:scale-95"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Staff / User</span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
-        <select
-          value={schoolFilter}
-          onChange={(e) => setSchoolFilter(e.target.value)}
-          className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-700 font-semibold outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          <option value="ALL">All Users ({users.length})</option>
-          <option value="UNASSIGNED">Unassigned / All-School Access</option>
-          {schoolsList.map((s) => (
-            <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-          ))}
-        </select>
-      </div>
-
-      {/* Users Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Users Table */}
+        <div className="rounded-lg border border-slate-200 overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
               <tr>
@@ -289,13 +327,14 @@ export default function UsersManager() {
                 <th className="py-3 px-3">Role</th>
                 <th className="py-3 px-4">Assigned School</th>
                 <th className="py-3 px-4">Assigned Classes</th>
+                <th className="py-3 px-4">Branding Profile</th>
                 <th className="py-3 px-4 text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="py-8 text-center text-slate-400">
+                  <td colSpan="7" className="py-8 text-center text-slate-400">
                     No users found.
                   </td>
                 </tr>
@@ -346,6 +385,18 @@ export default function UsersManager() {
                         <span className="text-[11px] font-semibold text-slate-400">All Classes</span>
                       )}
                     </td>
+                    <td className="py-3 px-4">
+                      {u.assigned_branding_uid ? (() => {
+                        const prof = brandingProfiles.find((p) => p.uid === u.assigned_branding_uid);
+                        return (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                            {prof ? `${prof.app_name} (${prof.app_short_name})` : u.assigned_branding_uid}
+                          </span>
+                        );
+                      })() : (
+                        <span className="text-[11px] font-semibold text-slate-400">Global Active</span>
+                      )}
+                    </td>
                     <td className="py-3 px-4 text-center">
                       <div className="flex items-center justify-center gap-1">
                         <button
@@ -370,6 +421,7 @@ export default function UsersManager() {
               )}
             </tbody>
           </table>
+        </div>
         </div>
       </div>
 
@@ -466,6 +518,24 @@ export default function UsersManager() {
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Assign Branding Profile (Portal, Header &amp; Bills)
+                </label>
+                <select
+                  value={formData.assigned_branding_uid}
+                  onChange={(e) => setFormData({ ...formData, assigned_branding_uid: e.target.value })}
+                  className="w-full px-3 py-2 border border-purple-200 rounded-lg text-xs bg-purple-50/30 font-semibold outline-none focus:ring-2 focus:ring-purple-500"
+                >
+                  <option value="">Global Active Profile (Default)</option>
+                  {brandingProfiles.map((p) => (
+                    <option key={p.uid} value={p.uid}>
+                      {p.app_name} ({p.app_short_name})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               {/* Assign Classes Checkboxes */}
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
@@ -536,7 +606,7 @@ export default function UsersManager() {
                 <button
                   type="submit"
                   disabled={createMutation.isPending || updateMutation.isPending}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm disabled:opacity-50"
+                  className="px-4 py-2 rounded-md text-xs font-medium bg-slate-900 text-white hover:bg-slate-800 shadow-xs disabled:opacity-50"
                 >
                   {editingUser
                     ? (updateMutation.isPending ? 'Updating...' : 'Update User')
