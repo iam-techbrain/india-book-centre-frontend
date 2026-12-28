@@ -48,6 +48,7 @@ export const authAPI = {
 
 export const mastersAPI = {
   getAll: () => api.get('/masters/all'),
+  seedDefaults: () => api.post('/masters/seed'),
   // Item Types
   getItemTypes: () => api.get('/masters/item-types'),
   createItemType: (data) => api.post('/masters/item-types', data),

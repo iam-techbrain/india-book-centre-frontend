@@ -14,7 +14,8 @@ import {
   Compass,
   FileText,
   RefreshCw,
-  ShieldAlert
+  ShieldAlert,
+  Sparkles
 } from 'lucide-react';
 import { mastersAPI } from '../../services/api';
 
@@ -193,6 +194,20 @@ export default function MastersManager({ subView = 'all', onTabChange }) {
     deleteMutation.mutate({ tab: activeTab, id });
   };
 
+  const seedMutation = useMutation({
+    mutationFn: async () => mastersAPI.seedDefaults(),
+    onSuccess: (res) => {
+      setErrorMsg(null);
+      setBlockedAlert(null);
+      setSuccessMsg(res?.message || 'Default masters seeded successfully.');
+      queryClient.invalidateQueries({ queryKey: ['masters-all'] });
+    },
+    onError: (err) => {
+      setSuccessMsg(null);
+      setErrorMsg(err?.message || 'Failed to seed default masters');
+    }
+  });
+
   const currentList = mastersData[activeTab] || [];
 
   return (
@@ -209,17 +224,27 @@ export default function MastersManager({ subView = 'all', onTabChange }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => refetchMasters()}
-            className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
+            className="p-2 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
             title="Refresh Masters Cache"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <button
+            type="button"
+            disabled={seedMutation.isPending}
+            onClick={() => seedMutation.mutate()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-medium text-xs shadow-xs transition disabled:opacity-50"
+            title="Populate default Item Types, Classes 1-12, Subjects, Publishers, Boards & Curriculums"
+          >
+            <Sparkles className={`w-3.5 h-3.5 text-slate-700 ${seedMutation.isPending ? 'animate-spin' : ''}`} />
+            <span>{seedMutation.isPending ? 'Seeding...' : 'Seed Default Masters'}</span>
+          </button>
+          <button
             onClick={handleOpenAdd}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition shadow-sm active:scale-95"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition shadow-xs active:scale-95"
           >
             <Plus className="w-4 h-4" />
             <span>Add to {tabs.find((t) => t.id === activeTab)?.label}</span>
