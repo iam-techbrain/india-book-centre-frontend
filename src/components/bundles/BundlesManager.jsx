@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { bundlesAPI, schoolsAPI, itemsAPI, mastersAPI, authAPI } from '../../services/api';
 import { formatDateTime } from '../books/StockHistoryPanel';
+import SearchableSelect from '../common/SearchableSelect';
 
 const BUNDLE_LOG_BADGES = {
   BUNDLE_CREATED: { label: 'Bundle Created', classes: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -629,28 +630,28 @@ export default function BundlesManager({
 
             <div className="flex flex-wrap items-center gap-2.5">
               {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
-                <select
-                  value={schoolFilter}
-                  onChange={(e) => setSchoolFilter(e.target.value)}
-                  className="px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 text-indigo-900 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-                >
-                  <option value="ALL">All Schools</option>
-                  {schoolsList.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  value={String(schoolFilter)}
+                  onChange={(val) => setSchoolFilter(val)}
+                  searchPlaceholder="Search school..."
+                  className="min-w-[180px]"
+                  options={[
+                    { value: 'ALL', label: 'All Schools' },
+                    ...schoolsList.map((s) => ({ value: String(s.id), label: `${s.name} (${s.code})` }))
+                  ]}
+                />
               )}
 
-              <select
-                value={classFilter}
-                onChange={(e) => setClassFilter(e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-700 font-medium outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="">All Classes</option>
-                {classesList.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={String(classFilter)}
+                onChange={(val) => setClassFilter(val)}
+                searchPlaceholder="Search class..."
+                className="min-w-[140px]"
+                options={[
+                  { value: '', label: 'All Classes' },
+                  ...classesList.map((c) => ({ value: String(c.id), label: c.name }))
+                ]}
+              />
             </div>
           </div>
 
@@ -816,29 +817,32 @@ export default function BundlesManager({
             </div>
 
             {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
-              <select
-                value={logSchoolFilter}
-                onChange={(e) => setLogSchoolFilter(e.target.value)}
-                className="px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 text-indigo-900 font-semibold outline-none"
-              >
-                <option value="ALL">All Schools</option>
-                {schoolsList.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={String(logSchoolFilter)}
+                onChange={(val) => setLogSchoolFilter(val)}
+                searchPlaceholder="Search school..."
+                className="min-w-[180px]"
+                options={[
+                  { value: 'ALL', label: 'All Schools' },
+                  ...schoolsList.map((s) => ({ value: String(s.id), label: `${s.name} (${s.code})` }))
+                ]}
+              />
             )}
 
-            <select
+            <SearchableSelect
               value={logActionFilter}
-              onChange={(e) => setLogActionFilter(e.target.value)}
-              className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-medium outline-none"
-            >
-              <option value="ALL">All Actions</option>
-              <option value="BUNDLE_CREATED">Bundle Created</option>
-              <option value="BUNDLE_PACKED">Bundles Packed</option>
-              <option value="STUDENT_ISSUED">Issued to Student</option>
-              <option value="STUDENT_REVERTED">Student Reverted</option>
-            </select>
+              onChange={(val) => setLogActionFilter(val)}
+              className="w-44"
+              placeholder="All Actions"
+              searchPlaceholder="Search action..."
+              options={[
+                { value: 'ALL', label: 'All Actions' },
+                { value: 'BUNDLE_CREATED', label: 'Bundle Created' },
+                { value: 'BUNDLE_PACKED', label: 'Bundles Packed' },
+                { value: 'STUDENT_ISSUED', label: 'Issued to Student' },
+                { value: 'STUDENT_REVERTED', label: 'Student Reverted' }
+              ]}
+            />
 
             <div className="flex items-center gap-1.5 text-xs">
               <Calendar className="w-4 h-4 text-slate-400" />
@@ -959,30 +963,22 @@ export default function BundlesManager({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Target School *</label>
-                  <select
-                    required
-                    value={bundleSchoolId}
-                    onChange={(e) => setBundleSchoolId(e.target.value)}
-                    className="w-full px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/30 font-semibold outline-none"
-                  >
-                    {schoolsList.map((s) => (
-                      <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    value={String(bundleSchoolId)}
+                    onChange={(val) => setBundleSchoolId(val)}
+                    searchPlaceholder="Search school..."
+                    options={schoolsList.map((s) => ({ value: String(s.id), label: `${s.name} (${s.code})` }))}
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Class *</label>
-                  <select
-                    required
-                    value={bundleClassId}
-                    onChange={(e) => setBundleClassId(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-                  >
-                    {classesList.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    value={String(bundleClassId)}
+                    onChange={(val) => setBundleClassId(val)}
+                    searchPlaceholder="Search class..."
+                    options={classesList.map((c) => ({ value: String(c.id), label: c.name }))}
+                  />
                 </div>
 
                 <div>
@@ -1042,16 +1038,15 @@ export default function BundlesManager({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Packed By / Staff</label>
-                  <select
+                  <SearchableSelect
                     value={bundleStaffName}
-                    onChange={(e) => setBundleStaffName(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-                  >
-                    <option value="">Admin</option>
-                    {staffUsersList.map((u) => (
-                      <option key={u.id} value={u.name}>{u.name} ({u.role})</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setBundleStaffName(val)}
+                    searchPlaceholder="Search staff..."
+                    options={[
+                      { value: '', label: 'Admin' },
+                      ...staffUsersList.map((u) => ({ value: u.name, label: `${u.name} (${u.role})` }))
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -1300,16 +1295,15 @@ export default function BundlesManager({
                 )}
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Staff Name (Optional)</label>
-                  <select
+                  <SearchableSelect
                     value={packStaffName}
-                    onChange={(e) => setPackStaffName(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-                  >
-                    <option value="">Admin</option>
-                    {staffUsersList.map((u) => (
-                      <option key={u.id} value={u.name}>{u.name} ({u.role})</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setPackStaffName(val)}
+                    searchPlaceholder="Search staff..."
+                    options={[
+                      { value: '', label: 'Admin' },
+                      ...staffUsersList.map((u) => ({ value: u.name, label: `${u.name} (${u.role})` }))
+                    ]}
+                  />
                 </div>
 
                 <div className="flex justify-end gap-2 pt-2">

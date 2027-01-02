@@ -178,8 +178,10 @@ export default function App() {
     }
   }, [appSettingsData, user]);
 
-  // Check saved authentication on mount
+  // Check saved authentication & pre-warm backend/Neon DB on mount
   useEffect(() => {
+    const apiBase = import.meta.env.VITE_API_URL || '/api';
+    fetch(`${apiBase}/health`).catch(() => {});
     try {
       const savedUser = localStorage.getItem('ibh_user');
       if (savedUser) {

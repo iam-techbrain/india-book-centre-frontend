@@ -24,6 +24,7 @@ import {
 import { reportsAPI, schoolsAPI, mastersAPI } from '../../services/api';
 import StudentBillModal from '../students/StudentBillModal';
 import SchoolAccountPanel from '../schools/SchoolAccountPanel';
+import SearchableSelect from '../common/SearchableSelect';
 
 // Reusable School-Wise Books Report displaying Total, Remaining, Sold and Due books per school
 export default function SchoolWiseBooksReport({
@@ -566,18 +567,20 @@ export default function SchoolWiseBooksReport({
 
         {reportTab === 'bundle' && (
           <div className="flex items-center gap-2">
-            <select
-              value={bundleFilter}
-              onChange={(e) => setBundleFilter(e.target.value)}
-              className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-700 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-            >
-              <option value="ALL">All Matching Bundles</option>
-              {bundleReports.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.bundle_name} ({b.bundle_code})
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              value={String(bundleFilter)}
+              onChange={(val) => setBundleFilter(val)}
+              className="w-60"
+              placeholder="All Matching Bundles"
+              searchPlaceholder="Search bundle..."
+              options={[
+                { value: 'ALL', label: 'All Matching Bundles' },
+                ...bundleReports.map((b) => ({
+                  value: String(b.id),
+                  label: `${b.bundle_name} (${b.bundle_code})`
+                }))
+              ]}
+            />
             <button
               type="button"
               onClick={() => refetchBundleReport()}
@@ -785,33 +788,33 @@ export default function SchoolWiseBooksReport({
         <div className="flex flex-wrap items-center gap-3">
           {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
             <div className="flex items-center gap-2">
-              <School className="w-4 h-4 text-indigo-600" />
-              <select
-                value={schoolFilter}
-                onChange={(e) => setSchoolFilter(e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-800 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="ALL">All Schools + Main Warehouse</option>
-                <option value="GLOBAL">Main Warehouse (Godown Stock)</option>
-                {schoolsList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.code})
-                  </option>
-                ))}
-              </select>
+              <School className="w-4 h-4 text-indigo-600 shrink-0" />
+              <SearchableSelect
+                value={String(schoolFilter)}
+                onChange={(val) => setSchoolFilter(val)}
+                className="w-64"
+                placeholder="All Schools + Main Warehouse"
+                searchPlaceholder="Search school..."
+                options={[
+                  { value: 'ALL', label: 'All Schools + Main Warehouse' },
+                  { value: 'GLOBAL', label: 'Main Warehouse (Godown Stock)' },
+                  ...schoolsList.map((s) => ({ value: String(s.id), label: `${s.name} (${s.code})` }))
+                ]}
+              />
             </div>
           )}
 
-          <select
-            value={classFilter}
-            onChange={(e) => setClassFilter(e.target.value)}
-            className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-700 font-medium outline-none focus:ring-2 focus:ring-indigo-500"
-          >
-            <option value="">All Classes</option>
-            {classesList.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
+          <SearchableSelect
+            value={String(classFilter)}
+            onChange={(val) => setClassFilter(val)}
+            className="w-44"
+            placeholder="All Classes"
+            searchPlaceholder="Search class..."
+            options={[
+              { value: '', label: 'All Classes' },
+              ...classesList.map((c) => ({ value: String(c.id), label: c.name }))
+            ]}
+          />
         </div>
 
         {embedded && (
@@ -1106,50 +1109,58 @@ export default function SchoolWiseBooksReport({
                 />
               </div>
               {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
-                <select
-                  value={schoolFilter}
-                  onChange={(e) => setSchoolFilter(e.target.value)}
-                  className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-                >
-                  <option value="ALL">All Schools</option>
-                  {schoolsList.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  value={String(schoolFilter)}
+                  onChange={(val) => setSchoolFilter(val)}
+                  className="w-52"
+                  placeholder="All Schools"
+                  searchPlaceholder="Search school..."
+                  options={[
+                    { value: 'ALL', label: 'All Schools' },
+                    ...schoolsList.map((s) => ({ value: String(s.id), label: s.name }))
+                  ]}
+                />
               )}
-              <select
-                value={classFilter}
-                onChange={(e) => setClassFilter(e.target.value)}
-                className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-              >
-                <option value="">All Classes</option>
-                {classesList.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-              <select
+              <SearchableSelect
+                value={String(classFilter)}
+                onChange={(val) => setClassFilter(val)}
+                className="w-40"
+                placeholder="All Classes"
+                searchPlaceholder="Search class..."
+                options={[
+                  { value: '', label: 'All Classes' },
+                  ...classesList.map((c) => ({ value: String(c.id), label: c.name }))
+                ]}
+              />
+              <SearchableSelect
                 value={paymentStatusFilter}
-                onChange={(e) => setPaymentStatusFilter(e.target.value)}
-                className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-              >
-                <option value="ALL">All Status</option>
-                <option value="PAID">PAID</option>
-                <option value="PARTIAL">PARTIAL</option>
-                <option value="UNPAID">UNPAID</option>
-              </select>
-              <select
+                onChange={(val) => setPaymentStatusFilter(val)}
+                className="w-36"
+                placeholder="All Status"
+                searchPlaceholder="Search status..."
+                options={[
+                  { value: 'ALL', label: 'All Status' },
+                  { value: 'PAID', label: 'PAID' },
+                  { value: 'PARTIAL', label: 'PARTIAL' },
+                  { value: 'UNPAID', label: 'UNPAID' }
+                ]}
+              />
+              <SearchableSelect
                 value={paymentModeFilter}
-                onChange={(e) => setPaymentModeFilter(e.target.value)}
-                className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-              >
-                <option value="ALL">All Modes</option>
-                <option value="CASH">Cash</option>
-                <option value="UPI">UPI</option>
-                <option value="CARD">Card</option>
-                <option value="ONLINE">Online</option>
-                <option value="BANK_TRANSFER">Bank Transfer</option>
-                <option value="CHEQUE">Cheque</option>
-              </select>
+                onChange={(val) => setPaymentModeFilter(val)}
+                className="w-40"
+                placeholder="All Modes"
+                searchPlaceholder="Search mode..."
+                options={[
+                  { value: 'ALL', label: 'All Modes' },
+                  { value: 'CASH', label: 'Cash' },
+                  { value: 'UPI', label: 'UPI' },
+                  { value: 'CARD', label: 'Card' },
+                  { value: 'ONLINE', label: 'Online' },
+                  { value: 'BANK_TRANSFER', label: 'Bank Transfer' },
+                  { value: 'CHEQUE', label: 'Cheque' }
+                ]}
+              />
               <input
                 type="date"
                 value={startDate}
@@ -1296,27 +1307,29 @@ export default function SchoolWiseBooksReport({
           <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
-                <select
-                  value={schoolFilter}
-                  onChange={(e) => setSchoolFilter(e.target.value)}
-                  className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-                >
-                  <option value="ALL">All Schools</option>
-                  {schoolsList.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  value={String(schoolFilter)}
+                  onChange={(val) => setSchoolFilter(val)}
+                  className="w-52"
+                  placeholder="All Schools"
+                  searchPlaceholder="Search school..."
+                  options={[
+                    { value: 'ALL', label: 'All Schools' },
+                    ...schoolsList.map((s) => ({ value: String(s.id), label: s.name }))
+                  ]}
+                />
               )}
-              <select
-                value={classFilter}
-                onChange={(e) => setClassFilter(e.target.value)}
-                className="px-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-              >
-                <option value="">All Classes</option>
-                {classesList.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={String(classFilter)}
+                onChange={(val) => setClassFilter(val)}
+                className="w-40"
+                placeholder="All Classes"
+                searchPlaceholder="Search class..."
+                options={[
+                  { value: '', label: 'All Classes' },
+                  ...classesList.map((c) => ({ value: String(c.id), label: c.name }))
+                ]}
+              />
               <input
                 type="date"
                 value={startDate}

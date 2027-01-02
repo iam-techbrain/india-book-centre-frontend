@@ -21,6 +21,7 @@ import {
 import { schoolStockAPI, schoolsAPI, itemsAPI, mastersAPI, authAPI } from '../../services/api';
 import { formatDateTime } from '../books/StockHistoryPanel';
 import SchoolWiseBooksReport from '../reports/SchoolWiseBooksReport';
+import SearchableSelect from '../common/SearchableSelect';
 
 const DISPATCH_ACTION_BADGES = {
   DISPATCH_IN: { label: 'Dispatched In', classes: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -566,27 +567,29 @@ export default function SchoolDispatchManager({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <select
-                value={schoolFilter}
-                onChange={(e) => setSchoolFilter(e.target.value)}
-                className="px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 text-indigo-900 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="ALL">All Schools</option>
-                {schoolsList.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={String(schoolFilter)}
+                onChange={(val) => setSchoolFilter(val)}
+                className="w-56"
+                placeholder="All Schools"
+                searchPlaceholder="Search school..."
+                options={[
+                  { value: 'ALL', label: 'All Schools' },
+                  ...schoolsList.map((s) => ({ value: String(s.id), label: `${s.name} (${s.code})` }))
+                ]}
+              />
 
-              <select
-                value={classFilter}
-                onChange={(e) => setClassFilter(e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-700 font-medium outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="">All Classes</option>
-                {classesList.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={String(classFilter)}
+                onChange={(val) => setClassFilter(val)}
+                className="w-40"
+                placeholder="All Classes"
+                searchPlaceholder="Search class..."
+                options={[
+                  { value: '', label: 'All Classes' },
+                  ...classesList.map((c) => ({ value: String(c.id), label: c.name }))
+                ]}
+              />
             </div>
           </div>
 
@@ -727,28 +730,32 @@ export default function SchoolDispatchManager({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <select
-                value={logSchoolFilter}
-                onChange={(e) => setLogSchoolFilter(e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-700 font-semibold outline-none"
-              >
-                <option value="ALL">All Schools</option>
-                {schoolsList.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={String(logSchoolFilter)}
+                onChange={(val) => setLogSchoolFilter(val)}
+                className="w-52"
+                placeholder="All Schools"
+                searchPlaceholder="Search school..."
+                options={[
+                  { value: 'ALL', label: 'All Schools' },
+                  ...schoolsList.map((s) => ({ value: String(s.id), label: `${s.name} (${s.code})` }))
+                ]}
+              />
 
-              <select
+              <SearchableSelect
                 value={logActionFilter}
-                onChange={(e) => setLogActionFilter(e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-700 font-semibold outline-none"
-              >
-                <option value="ALL">All Actions</option>
-                <option value="DISPATCH_IN">Dispatched In (+)</option>
-                <option value="STUDENT_SALE">Student Sale (-)</option>
-                <option value="STUDENT_RETURN">Student Return (+)</option>
-                <option value="RETURN_OUT">Returned to Warehouse (-)</option>
-              </select>
+                onChange={(val) => setLogActionFilter(val)}
+                className="w-48"
+                placeholder="All Actions"
+                searchPlaceholder="Search action..."
+                options={[
+                  { value: 'ALL', label: 'All Actions' },
+                  { value: 'DISPATCH_IN', label: 'Dispatched In (+)' },
+                  { value: 'STUDENT_SALE', label: 'Student Sale (-)' },
+                  { value: 'STUDENT_RETURN', label: 'Student Return (+)' },
+                  { value: 'RETURN_OUT', label: 'Returned to Warehouse (-)' }
+                ]}
+              />
 
               <div className="flex items-center gap-1.5 text-xs text-slate-600">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
@@ -889,40 +896,37 @@ export default function SchoolDispatchManager({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">Target School *</label>
-                    <select
-                      required
-                      value={dispatchSchoolId}
-                      onChange={(e) => setDispatchSchoolId(e.target.value)}
-                      className="w-full px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/30 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-                    >
-                      {schoolsList.map((s) => (
-                        <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-                      ))}
-                    </select>
+                    <SearchableSelect
+                      value={String(dispatchSchoolId || '')}
+                      onChange={(val) => setDispatchSchoolId(val)}
+                      placeholder="Select Target School..."
+                      searchPlaceholder="Search school..."
+                      options={schoolsList.map((s) => ({ value: String(s.id), label: `${s.name} (${s.code})` }))}
+                    />
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-600 mb-1">Select Staff / Carrier *</label>
-                    <select
+                    <SearchableSelect
                       value={dispatchStaffSelect}
-                      onChange={(e) => {
-                        const chosenName = e.target.value;
+                      onChange={(chosenName) => {
                         setDispatchStaffSelect(chosenName);
                         const staffObj = staffUsersList.find((u) => u.name === chosenName);
                         if (staffObj?.assigned_school_id) {
                           setDispatchSchoolId(String(staffObj.assigned_school_id));
                         }
                       }}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-                    >
-                      <option value="">-- Select Staff --</option>
-                      {staffUsersList.map((u) => (
-                        <option key={u.id} value={u.name}>
-                          {u.name} ({u.role}{u.assigned_school_name ? ` • ${u.assigned_school_name}` : ''})
-                        </option>
-                      ))}
-                      <option value="__CUSTOM__">+ Enter Custom Name...</option>
-                    </select>
+                      placeholder="-- Select Staff --"
+                      searchPlaceholder="Search staff..."
+                      options={[
+                        { value: '', label: '-- Select Staff --' },
+                        ...staffUsersList.map((u) => ({
+                          value: u.name,
+                          label: `${u.name} (${u.role}${u.assigned_school_name ? ` • ${u.assigned_school_name}` : ''})`
+                        })),
+                        { value: '__CUSTOM__', label: '+ Enter Custom Name...' }
+                      ]}
+                    />
                     {dispatchStaffSelect === '__CUSTOM__' && (
                       <input
                         type="text"
@@ -959,16 +963,17 @@ export default function SchoolDispatchManager({
                       className="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:ring-2 focus:ring-indigo-500"
                     />
                   </div>
-                  <select
-                    value={dispatchClassFilter}
-                    onChange={(e) => setDispatchClassFilter(e.target.value)}
-                    className="w-full sm:w-40 px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-white font-medium outline-none"
-                  >
-                    <option value="">All Classes</option>
-                    {classesList.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    value={String(dispatchClassFilter)}
+                    onChange={(val) => setDispatchClassFilter(val)}
+                    className="w-full sm:w-44"
+                    placeholder="All Classes"
+                    searchPlaceholder="Search class..."
+                    options={[
+                      { value: '', label: 'All Classes' },
+                      ...classesList.map((c) => ({ value: String(c.id), label: c.name }))
+                    ]}
+                  />
                 </div>
 
                 {/* Scrollable Searchable Checkbox + Qty Book Checklist */}

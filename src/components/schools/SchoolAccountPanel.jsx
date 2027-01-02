@@ -15,6 +15,7 @@ import {
   X
 } from 'lucide-react';
 import { schoolAccountsAPI, schoolsAPI, authAPI } from '../../services/api';
+import SearchableSelect from '../common/SearchableSelect';
 
 const EXPENSE_CATEGORIES = [
   { value: 'TRANSPORT', label: 'Transport / Delivery' },
@@ -227,16 +228,17 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL', embedd
       <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
-            <select
-              value={schoolFilter}
-              onChange={(e) => setSchoolFilter(e.target.value)}
-              className="px-3 py-1.5 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 text-indigo-900 font-bold outline-none"
-            >
-              <option value="ALL">All Schools</option>
-              {schoolsList.map((s) => (
-                <option key={s.id} value={String(s.id)}>{s.name} ({s.code})</option>
-              ))}
-            </select>
+            <SearchableSelect
+              value={String(schoolFilter)}
+              onChange={(val) => setSchoolFilter(val)}
+              className="w-56"
+              placeholder="All Schools"
+              searchPlaceholder="Search school..."
+              options={[
+                { value: 'ALL', label: 'All Schools' },
+                ...schoolsList.map((s) => ({ value: String(s.id), label: `${s.name} (${s.code})` }))
+              ]}
+            />
           )}
           <input
             type="date"
@@ -528,16 +530,13 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL', embedd
               {!(embedded && initialSchoolFilter && initialSchoolFilter !== 'ALL') && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">School *</label>
-                  <select
-                    required
-                    value={txnForm.school_id}
-                    onChange={(e) => setTxnForm({ ...txnForm, school_id: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-                  >
-                    {schoolsList.map((s) => (
-                      <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    value={String(txnForm.school_id || '')}
+                    onChange={(val) => setTxnForm({ ...txnForm, school_id: val })}
+                    placeholder="Select School..."
+                    searchPlaceholder="Search school..."
+                    options={schoolsList.map((s) => ({ value: String(s.id), label: `${s.name} (${s.code})` }))}
+                  />
                 </div>
               )}
 
@@ -573,15 +572,13 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL', embedd
                     {txnModalType === 'EXPENSE' ? 'Expense Category' : 'Category'}
                   </label>
                   {txnModalType === 'EXPENSE' ? (
-                    <select
+                    <SearchableSelect
                       value={txnForm.category}
-                      onChange={(e) => setTxnForm({ ...txnForm, category: e.target.value })}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-                    >
-                      {EXPENSE_CATEGORIES.map((c) => (
-                        <option key={c.value} value={c.value}>{c.label}</option>
-                      ))}
-                    </select>
+                      onChange={(val) => setTxnForm({ ...txnForm, category: val })}
+                      placeholder="Select Category..."
+                      searchPlaceholder="Search category..."
+                      options={EXPENSE_CATEGORIES}
+                    />
                   ) : (
                     <input
                       type="text"
@@ -593,31 +590,29 @@ export default function SchoolAccountPanel({ initialSchoolFilter = 'ALL', embedd
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Bundle Employee</label>
-                  <select
-                    value={txnForm.employee_id}
-                    onChange={(e) => setTxnForm({ ...txnForm, employee_id: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-                  >
-                    <option value="">-- Select Employee --</option>
-                    {staffUsers.map((u) => (
-                      <option key={u.id} value={u.id}>{u.name} ({u.role})</option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    value={String(txnForm.employee_id || '')}
+                    onChange={(val) => setTxnForm({ ...txnForm, employee_id: val })}
+                    placeholder="-- Select Employee --"
+                    searchPlaceholder="Search employee..."
+                    options={[
+                      { value: '', label: '-- Select Employee --' },
+                      ...staffUsers.map((u) => ({ value: String(u.id), label: `${u.name} (${u.role})` }))
+                    ]}
+                  />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Payment Mode</label>
-                  <select
+                  <SearchableSelect
                     value={txnForm.payment_mode}
-                    onChange={(e) => setTxnForm({ ...txnForm, payment_mode: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-                  >
-                    {PAYMENT_MODES.map((m) => (
-                      <option key={m} value={m}>{m}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setTxnForm({ ...txnForm, payment_mode: val })}
+                    placeholder="Select Payment Mode..."
+                    searchPlaceholder="Search mode..."
+                    options={PAYMENT_MODES.map((m) => ({ value: m, label: m }))}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Transaction No</label>

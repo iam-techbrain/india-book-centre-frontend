@@ -21,13 +21,25 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Unwrap standard response structure
+// Unwrap standard response structure & retry transient DB cold-start/503 errors up to 3 times
 api.interceptors.response.use(
   (response) => {
-    // Return standard response structure
     return response.data;
   },
-  (error) => {
+  async (error) => {
+    const config = error.config;
+    const status = error.response?.status;
+    const isTransient = !error.response || status === 502 || status === 503 || status === 504;
+
+    if (config && isTransient) {
+      config.__retryCount = config.__retryCount || 0;
+      if (config.__retryCount < 3) {
+        config.__retryCount += 1;
+        await new Promise((resolve) => setTimeout(resolve, 1000 * config.__retryCount));
+        return api(config);
+      }
+    }
+
     const errorData = error.response ? error.response.data : {
       success: false,
       message: error.message || 'Network connection failed',
@@ -144,7 +156,9 @@ export const settingsAPI = {
   updateApp: (data) => api.put('/settings/app', data),
   getEmail: () => api.get('/settings/email'),
   updateEmail: (data) => api.put('/settings/email', data),
-  testEmail: (data) => api.post('/settings/email/test', data)
+  testEmail: (data) => api.post('/settings/email/test', data),
+  getCacheStatus: () => api.get('/settings/cache-status'),
+  flushCache: () => api.post('/settings/cache-flush')
 };
 
 export const schoolAccountsAPI = {

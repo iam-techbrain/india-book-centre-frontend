@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { itemsAPI, mastersAPI } from '../../services/api';
 import StockHistoryPanel, { formatDateTime } from './StockHistoryPanel';
+import SearchableSelect from '../common/SearchableSelect';
 
 // Inventory management component for books, notebooks, and stationery
 export default function BooksManager() {
@@ -804,40 +805,40 @@ export default function BooksManager() {
 
             <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
               {/* Class Filter */}
-              <select
-                value={classFilter}
-                onChange={(e) => setClassFilter(e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-700 font-medium outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">All Classes</option>
-                {classesList.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={String(classFilter)}
+                onChange={(val) => setClassFilter(val)}
+                searchPlaceholder="Search class..."
+                className="min-w-[140px]"
+                options={[
+                  { value: '', label: 'All Classes' },
+                  ...classesList.map((c) => ({ value: String(c.id), label: c.name }))
+                ]}
+              />
 
               {/* Type Filter */}
-              <select
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-700 font-medium outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">All Item Types</option>
-                {itemTypesList.map((t) => (
-                  <option key={t.id} value={t.name}>{t.name}</option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={String(typeFilter)}
+                onChange={(val) => setTypeFilter(val)}
+                searchPlaceholder="Search item type..."
+                className="min-w-[140px]"
+                options={[
+                  { value: '', label: 'All Item Types' },
+                  ...itemTypesList.map((t) => ({ value: t.name, label: t.name }))
+                ]}
+              />
 
               {/* Curriculum Filter */}
-              <select
-                value={curriculumFilter}
-                onChange={(e) => setCurriculumFilter(e.target.value)}
-                className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-700 font-medium outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">All Curriculums</option>
-                {curriculumsList.map((cur) => (
-                  <option key={cur.id} value={cur.name}>{cur.name}</option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={String(curriculumFilter)}
+                onChange={(val) => setCurriculumFilter(val)}
+                searchPlaceholder="Search curriculum..."
+                className="min-w-[155px]"
+                options={[
+                  { value: '', label: 'All Curriculums' },
+                  ...curriculumsList.map((cur) => ({ value: cur.name, label: cur.name }))
+                ]}
+              />
 
               {/* Date Range Filter */}
               <div className="flex items-center gap-1.5 text-xs text-slate-600">
@@ -1051,22 +1052,17 @@ export default function BooksManager() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Item Type *</label>
-                  <select
+                  <SearchableSelect
                     value={formData.item_type}
-                    onChange={(e) => setFormData({ ...formData, item_type: e.target.value })}
-                    required
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white outline-none font-semibold text-slate-800"
-                  >
-                    {itemTypesList.length === 0 ? (
-                      <option value="">No Item Types found in Master</option>
-                    ) : (
-                      itemTypesList.map((t) => (
-                        <option key={t.id} value={t.name}>
-                          {t.name}
-                        </option>
-                      ))
-                    )}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, item_type: val })}
+                    placeholder="Select Item Type..."
+                    searchPlaceholder="Search item type..."
+                    options={
+                      itemTypesList.length === 0
+                        ? [{ value: '', label: 'No Item Types found in Master' }]
+                        : itemTypesList.map((t) => ({ value: t.name, label: t.name }))
+                    }
+                  />
                 </div>
               </div>
 
@@ -1098,31 +1094,26 @@ export default function BooksManager() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Class *</label>
-                  <select
-                    value={formData.class_id}
-                    onChange={(e) => setFormData({ ...formData, class_id: parseInt(e.target.value) })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white outline-none"
-                    required
-                  >
-                    {classesList.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    value={String(formData.class_id || '')}
+                    onChange={(val) => setFormData({ ...formData, class_id: parseInt(val) || '' })}
+                    placeholder="Select Class..."
+                    searchPlaceholder="Search class..."
+                    options={classesList.map((c) => ({ value: String(c.id), label: c.name }))}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Subject (Optional)</label>
-                  <select
-                    value={formData.subject}
-                    onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white outline-none"
-                  >
-                    <option value="">-- None / No Subject (Optional) --</option>
-                    {subjectsList.map((s) => (
-                      <option key={s.id} value={s.name}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    value={formData.subject || ''}
+                    onChange={(val) => setFormData({ ...formData, subject: val })}
+                    placeholder="Select Subject..."
+                    searchPlaceholder="Search subject..."
+                    options={[
+                      { value: '', label: '-- None / No Subject (Optional) --' },
+                      ...subjectsList.map((s) => ({ value: s.name, label: s.name }))
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -1159,10 +1150,9 @@ export default function BooksManager() {
                     <label className="block text-xs font-semibold text-slate-600 mb-1">
                       Tax / GST (%) (Optional)
                     </label>
-                    <select
+                    <SearchableSelect
                       value={['0', '5', '12', '18', '28'].includes(String(formData.tax_rate ?? '0')) ? String(formData.tax_rate ?? '0') : 'CUSTOM'}
-                      onChange={(e) => {
-                        const val = e.target.value;
+                      onChange={(val) => {
                         if (val === 'CUSTOM') {
                           setFormData({
                             ...formData,
@@ -1178,15 +1168,17 @@ export default function BooksManager() {
                           });
                         }
                       }}
-                      className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white outline-none font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="0">0% (No Tax)</option>
-                      <option value="5">5% GST</option>
-                      <option value="12">12% GST</option>
-                      <option value="18">18% GST</option>
-                      <option value="28">28% GST</option>
-                      <option value="CUSTOM">Custom %</option>
-                    </select>
+                      placeholder="Select Tax..."
+                      searchPlaceholder="Search tax rate..."
+                      options={[
+                        { value: '0', label: '0% (No Tax)' },
+                        { value: '5', label: '5% GST' },
+                        { value: '12', label: '12% GST' },
+                        { value: '18', label: '18% GST' },
+                        { value: '28', label: '28% GST' },
+                        { value: 'CUSTOM', label: 'Custom %' }
+                      ]}
+                    />
                   </div>
 
                   <div className="text-right">
@@ -1233,40 +1225,33 @@ export default function BooksManager() {
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Curriculum <span className="text-red-500">*</span>
                   </label>
-                  <select
-                    required
+                  <SearchableSelect
                     value={formData.curriculum}
-                    onChange={(e) => setFormData({ ...formData, curriculum: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white outline-none font-medium text-slate-800"
-                  >
-                    {curriculumsList.length === 0 ? (
-                      <option value="NCERT">NCERT</option>
-                    ) : (
-                      curriculumsList.map((cur) => (
-                        <option key={cur.id} value={cur.name}>
-                          {cur.name}
-                        </option>
-                      ))
-                    )}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, curriculum: val })}
+                    placeholder="Select Curriculum..."
+                    searchPlaceholder="Search curriculum..."
+                    options={
+                      curriculumsList.length === 0
+                        ? [{ value: 'NCERT', label: 'NCERT' }]
+                        : curriculumsList.map((cur) => ({ value: cur.name, label: cur.name }))
+                    }
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Author / Publisher (Optional)
                   </label>
-                  <select
-                    value={formData.author_publisher}
-                    onChange={(e) => setFormData({ ...formData, author_publisher: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white outline-none font-medium text-slate-800"
-                  >
-                    <option value="">-- None / No Publisher (Optional) --</option>
-                    {publishersList.map((p) => (
-                      <option key={p.id} value={p.name}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    value={formData.author_publisher || ''}
+                    onChange={(val) => setFormData({ ...formData, author_publisher: val })}
+                    placeholder="Select Author / Publisher..."
+                    searchPlaceholder="Search publisher..."
+                    options={[
+                      { value: '', label: '-- None / No Publisher (Optional) --' },
+                      ...publishersList.map((p) => ({ value: p.name, label: p.name }))
+                    ]}
+                  />
                 </div>
               </div>
 

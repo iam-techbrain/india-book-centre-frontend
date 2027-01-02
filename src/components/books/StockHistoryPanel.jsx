@@ -10,6 +10,7 @@ import {
   Calendar
 } from 'lucide-react';
 import { reportsAPI } from '../../services/api';
+import SearchableSelect from '../common/SearchableSelect';
 
 const ACTION_BADGE_MAP = {
   NEW_ITEM: { label: 'New Item', classes: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -119,20 +120,23 @@ export default function StockHistoryPanel() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
+          <SearchableSelect
             value={actionFilter}
-            onChange={(e) => setActionFilter(e.target.value)}
-            className="px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white text-slate-700 font-semibold outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="ALL">All Actions</option>
-            <option value="NEW_ITEM">New Item</option>
-            <option value="STOCK_ADDED">Stock Added (+)</option>
-            <option value="EXCEL_UPLOAD">Excel Upload</option>
-            <option value="DISPATCH_OUT">Sent to School (-)</option>
-            <option value="RETURN_IN">Returned from School (+)</option>
-            <option value="STOCK_ADJUSTED">Stock Adjusted</option>
-            <option value="STUDENT_SALE">Direct Sale (-)</option>
-          </select>
+            onChange={(val) => setActionFilter(val)}
+            className="w-48"
+            placeholder="All Actions"
+            searchPlaceholder="Search action..."
+            options={[
+              { value: 'ALL', label: 'All Actions' },
+              { value: 'NEW_ITEM', label: 'New Item' },
+              { value: 'STOCK_ADDED', label: 'Stock Added (+)' },
+              { value: 'EXCEL_UPLOAD', label: 'Excel Upload' },
+              { value: 'DISPATCH_OUT', label: 'Sent to School (-)' },
+              { value: 'RETURN_IN', label: 'Returned from School (+)' },
+              { value: 'STOCK_ADJUSTED', label: 'Stock Adjusted' },
+              { value: 'STUDENT_SALE', label: 'Direct Sale (-)' }
+            ]}
+          />
 
           <div className="flex items-center gap-1.5 text-xs text-slate-600">
             <Calendar className="w-3.5 h-3.5 text-slate-400" />

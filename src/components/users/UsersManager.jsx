@@ -14,6 +14,7 @@ import {
   X
 } from 'lucide-react';
 import { usersAPI, schoolsAPI, mastersAPI, settingsAPI } from '../../services/api';
+import SearchableSelect from '../common/SearchableSelect';
 
 // Manage Admin & Staff accounts with School and Class assignments
 export default function UsersManager({ embedded = false }) {
@@ -283,17 +284,17 @@ export default function UsersManager({ embedded = false }) {
               />
             </div>
 
-            <select
-              value={schoolFilter}
-              onChange={(e) => setSchoolFilter(e.target.value)}
-              className="px-3 py-1.5 border border-slate-200 rounded-md text-xs bg-white text-slate-700 font-medium outline-none"
-            >
-              <option value="ALL">All Users ({users.length})</option>
-              <option value="UNASSIGNED">Unassigned / All-School Access</option>
-              {schoolsList.map((s) => (
-                <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-              ))}
-            </select>
+            <SearchableSelect
+              value={String(schoolFilter)}
+              onChange={(val) => setSchoolFilter(val)}
+              searchPlaceholder="Search school..."
+              className="min-w-[200px]"
+              options={[
+                { value: 'ALL', label: `All Users (${users.length})` },
+                { value: 'UNASSIGNED', label: 'Unassigned / All-School Access' },
+                ...schoolsList.map((s) => ({ value: String(s.id), label: `${s.name} (${s.code})` }))
+              ]}
+            />
 
             {embedded && (
               <>
@@ -453,15 +454,13 @@ export default function UsersManager({ embedded = false }) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Role *</label>
-                  <select
+                  <SearchableSelect
                     value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none uppercase"
-                  >
-                    {rolesList.map((r) => (
-                      <option key={r.id} value={r.name}>{r.name}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, role: val })}
+                    placeholder="Select Role..."
+                    searchPlaceholder="Search role..."
+                    options={rolesList.map((r) => ({ value: r.name, label: r.name }))}
+                  />
                 </div>
               </div>
 
@@ -505,16 +504,16 @@ export default function UsersManager({ embedded = false }) {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Assign School</label>
-                  <select
-                    value={formData.assigned_school_id}
-                    onChange={(e) => setFormData({ ...formData, assigned_school_id: e.target.value })}
-                    className="w-full px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/30 font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-                  >
-                    <option value="">All Schools (Full Access)</option>
-                    {schoolsList.map((s) => (
-                      <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    value={String(formData.assigned_school_id || '')}
+                    onChange={(val) => setFormData({ ...formData, assigned_school_id: val })}
+                    placeholder="All Schools (Full Access)"
+                    searchPlaceholder="Search school..."
+                    options={[
+                      { value: '', label: 'All Schools (Full Access)' },
+                      ...schoolsList.map((s) => ({ value: String(s.id), label: `${s.name} (${s.code})` }))
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -522,18 +521,19 @@ export default function UsersManager({ embedded = false }) {
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
                   Assign Branding Profile (Portal, Header &amp; Bills)
                 </label>
-                <select
-                  value={formData.assigned_branding_uid}
-                  onChange={(e) => setFormData({ ...formData, assigned_branding_uid: e.target.value })}
-                  className="w-full px-3 py-2 border border-purple-200 rounded-lg text-xs bg-purple-50/30 font-semibold outline-none focus:ring-2 focus:ring-purple-500"
-                >
-                  <option value="">Global Active Profile (Default)</option>
-                  {brandingProfiles.map((p) => (
-                    <option key={p.uid} value={p.uid}>
-                      {p.app_name} ({p.app_short_name})
-                    </option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  value={String(formData.assigned_branding_uid || '')}
+                  onChange={(val) => setFormData({ ...formData, assigned_branding_uid: val })}
+                  placeholder="Global Active Profile (Default)"
+                  searchPlaceholder="Search branding profile..."
+                  options={[
+                    { value: '', label: 'Global Active Profile (Default)' },
+                    ...brandingProfiles.map((p) => ({
+                      value: p.uid,
+                      label: `${p.app_name} (${p.app_short_name})`
+                    }))
+                  ]}
+                />
               </div>
 
               {/* Assign Classes Checkboxes */}

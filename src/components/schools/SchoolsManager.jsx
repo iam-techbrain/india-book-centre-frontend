@@ -27,11 +27,23 @@ import BundlesManager from '../bundles/BundlesManager';
 import SchoolWiseBooksReport from '../reports/SchoolWiseBooksReport';
 import SchoolAccountPanel from './SchoolAccountPanel';
 import StudentsManager from '../students/StudentsManager';
+import SearchableSelect from '../common/SearchableSelect';
 
 function slugifySchoolName(name) {
   return String(name || 'school')
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
+}
+
+function generateStudentId(schoolCode = 'SCH', classNum = 1) {
+  const code = String(schoolCode || 'SCH').trim().toUpperCase().replace(/[^A-Z0-9]/g, '') || 'SCH';
+  const cls = String(parseInt(classNum) || 1).padStart(2, '0');
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yy = String(now.getFullYear()).slice(-2);
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  return `${code}-${cls}-${dd}${mm}${yy}-${rand}`;
 }
 
 // Manage School workspace: Schools overview, School Hub, Bundles, Account, Reports, Logs & Students
@@ -730,11 +742,12 @@ export default function SchoolsManager({ initialTab = 'schools', currentPath = '
               <button
                 type="button"
                 onClick={() => {
+                  const defaultCls = classesList[0]?.id || 1;
                   setRegStudentError(null);
                   setRegStudentForm({
-                    class_id: classesList[0]?.id || 1,
+                    class_id: defaultCls,
                     section_id: 1,
-                    student_id: '',
+                    student_id: generateStudentId(focusedSchoolObj.code, defaultCls),
                     student_name: '',
                     father_name: '',
                     email: ''
@@ -1000,20 +1013,17 @@ export default function SchoolsManager({ initialTab = 'schools', currentPath = '
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Board *</label>
-                  <select
+                  <SearchableSelect
                     value={formData.board_type}
-                    onChange={(e) => setFormData({ ...formData, board_type: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white outline-none font-medium text-slate-800"
-                    required
-                  >
-                    {boardTypesList.length === 0 ? (
-                      <option value="CBSE">CBSE</option>
-                    ) : (
-                      boardTypesList.map((b) => (
-                        <option key={b.id} value={b.name}>{b.name}</option>
-                      ))
-                    )}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, board_type: val })}
+                    placeholder="Select Board..."
+                    searchPlaceholder="Search board..."
+                    options={
+                      boardTypesList.length === 0
+                        ? [{ value: 'CBSE', label: 'CBSE' }]
+                        : boardTypesList.map((b) => ({ value: b.name, label: b.name }))
+                    }
+                  />
                 </div>
               </div>
 
@@ -1045,50 +1055,48 @@ export default function SchoolsManager({ initialTab = 'schools', currentPath = '
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Curriculum <span className="text-red-500">*</span>
                   </label>
-                  <select
-                    required
+                  <SearchableSelect
                     value={formData.curriculum}
-                    onChange={(e) => setFormData({ ...formData, curriculum: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white outline-none font-medium text-slate-800"
-                  >
-                    {curriculumsList.length === 0 ? (
-                      <option value="NCERT">NCERT</option>
-                    ) : (
-                      curriculumsList.map((cur) => (
-                        <option key={cur.id} value={cur.name}>
-                          {cur.name}
-                        </option>
-                      ))
-                    )}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, curriculum: val })}
+                    placeholder="Select Curriculum..."
+                    searchPlaceholder="Search curriculum..."
+                    options={
+                      curriculumsList.length === 0
+                        ? [{ value: 'NCERT', label: 'NCERT' }]
+                        : curriculumsList.map((cur) => ({ value: cur.name, label: cur.name }))
+                    }
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Status *</label>
-                  <select
+                  <SearchableSelect
                     value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white outline-none font-medium text-slate-800"
-                  >
-                    <option value="ACTIVE">ACTIVE</option>
-                    <option value="INACTIVE">INACTIVE</option>
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, status: val })}
+                    placeholder="Select Status..."
+                    searchPlaceholder="Search status..."
+                    options={[
+                      { value: 'ACTIVE', label: 'ACTIVE' },
+                      { value: 'INACTIVE', label: 'INACTIVE' }
+                    ]}
+                  />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Bundle Employee (Account &amp; Bundle Handler)</label>
-                <select
-                  value={formData.bundle_employee_id}
-                  onChange={(e) => setFormData({ ...formData, bundle_employee_id: e.target.value })}
-                  className="w-full px-3 py-2 border border-indigo-200 rounded-lg text-xs bg-indigo-50/40 outline-none font-semibold text-indigo-900"
-                >
-                  <option value="">-- Select Bundle Employee (Optional) --</option>
-                  {staffUsers.map((u) => (
-                    <option key={u.id} value={String(u.id)}>
-                      {u.name} ({u.role || 'staff'})
-                    </option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  value={String(formData.bundle_employee_id || '')}
+                  onChange={(val) => setFormData({ ...formData, bundle_employee_id: val })}
+                  placeholder="-- Select Bundle Employee (Optional) --"
+                  searchPlaceholder="Search employee..."
+                  options={[
+                    { value: '', label: '-- Select Bundle Employee (Optional) --' },
+                    ...staffUsers.map((u) => ({
+                      value: String(u.id),
+                      label: `${u.name} (${u.role || 'staff'})`
+                    }))
+                  ]}
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-3">
@@ -1227,22 +1235,21 @@ export default function SchoolsManager({ initialTab = 'schools', currentPath = '
             <form onSubmit={handleUploadRoster} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Target School *</label>
-                <select
-                  value={uploadSchoolId}
+                <SearchableSelect
+                  value={String(uploadSchoolId || '')}
                   disabled={schools.length === 0}
-                  onChange={(e) => setUploadSchoolId(parseInt(e.target.value))}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:bg-slate-100"
-                >
-                  {schools.length === 0 ? (
-                    <option value="">No school available in list</option>
-                  ) : (
-                    schools.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.code} &bull; {s.board_type})
-                      </option>
-                    ))
-                  )}
-                </select>
+                  onChange={(val) => setUploadSchoolId(parseInt(val) || '')}
+                  placeholder="Select Target School..."
+                  searchPlaceholder="Search school..."
+                  options={
+                    schools.length === 0
+                      ? [{ value: '', label: 'No school available in list' }]
+                      : schools.map((s) => ({
+                          value: String(s.id),
+                          label: `${s.name} (${s.code} • ${s.board_type})`
+                        }))
+                  }
+                />
               </div>
 
               <div className={`border-2 border-dashed rounded-xl p-5 text-center transition ${
@@ -1333,29 +1340,35 @@ export default function SchoolsManager({ initialTab = 'schools', currentPath = '
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Class *</label>
-                  <select
-                    required
-                    value={regStudentForm.class_id}
-                    onChange={(e) => setRegStudentForm({ ...regStudentForm, class_id: parseInt(e.target.value) || 1 })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-                  >
-                    {classesList.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    value={String(regStudentForm.class_id || '')}
+                    onChange={(val) => {
+                      const nextCls = parseInt(val) || 1;
+                      setRegStudentForm({
+                        ...regStudentForm,
+                        class_id: nextCls,
+                        student_id: generateStudentId(focusedSchoolObj.code, nextCls)
+                      });
+                    }}
+                    placeholder="Select Class..."
+                    searchPlaceholder="Search class..."
+                    options={classesList.map((c) => ({ value: String(c.id), label: c.name }))}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Section</label>
-                  <select
-                    value={regStudentForm.section_id}
-                    onChange={(e) => setRegStudentForm({ ...regStudentForm, section_id: parseInt(e.target.value) || 1 })}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white font-semibold outline-none"
-                  >
-                    <option value={1}>Sec A</option>
-                    <option value={2}>Sec B</option>
-                    <option value={3}>Sec C</option>
-                    <option value={4}>Sec D</option>
-                  </select>
+                  <SearchableSelect
+                    value={String(regStudentForm.section_id || '1')}
+                    onChange={(val) => setRegStudentForm({ ...regStudentForm, section_id: parseInt(val) || 1 })}
+                    placeholder="Select Section..."
+                    searchPlaceholder="Search section..."
+                    options={[
+                      { value: '1', label: 'Sec A' },
+                      { value: '2', label: 'Sec B' },
+                      { value: '3', label: 'Sec C' },
+                      { value: '4', label: 'Sec D' }
+                    ]}
+                  />
                 </div>
               </div>
 

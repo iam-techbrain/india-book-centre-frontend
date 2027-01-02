@@ -20,6 +20,7 @@ import {
   bundlesAPI,
   usersAPI
 } from '../../services/api';
+import SearchableSelect from '../common/SearchableSelect';
 
 // Universal Reports Hub: Books Report, School Reports, Sales Report, Staff Report, Due Report
 export default function UniversalReports() {
@@ -301,16 +302,16 @@ export default function UniversalReports() {
       {activeCard !== 'hub' && (
         <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={schoolFilter}
-              onChange={(e) => setSchoolFilter(e.target.value)}
-              className="px-3 py-1.5 border border-slate-200 rounded-md text-xs bg-white font-semibold outline-none"
-            >
-              <option value="ALL">All Schools</option>
-              {schools.map((s) => (
-                <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-              ))}
-            </select>
+            <SearchableSelect
+              value={String(schoolFilter)}
+              onChange={(val) => setSchoolFilter(val)}
+              searchPlaceholder="Search school..."
+              className="min-w-[190px]"
+              options={[
+                { value: 'ALL', label: 'All Schools' },
+                ...schools.map((s) => ({ value: String(s.id), label: `${s.name} (${s.code})` }))
+              ]}
+            />
             <input
               type="text"
               value={searchQuery}
