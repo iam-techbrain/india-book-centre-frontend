@@ -650,7 +650,7 @@ export default function BooksManager() {
               <span className="font-bold text-slate-800">Columns:</span> Item-Code, Item-Name, Short-Name (Optional), Item-Type, Class, Subject, Publisher, Board-Types, Price, Tax-% (Default 0), Stock-Qty
             </div>
             <div className="text-[11px] text-slate-700 font-medium">
-              Strict Validation: <strong>Item Type</strong>, <strong>Class ID</strong>, <strong>Subject</strong>, and <strong>Author / Publisher</strong> must match Master Data — if any value mismatches, upload will be blocked and a detailed error report will be displayed.
+              Auto-Master Sync (Case-Insensitive): Missing <strong>Item Type</strong>, <strong>Class</strong>, <strong>Subject</strong>, and <strong>Author / Publisher</strong> values are automatically created in Master Data (e.g. pen / PEN treated same).
             </div>
           </div>
 
@@ -1310,7 +1310,7 @@ export default function BooksManager() {
                 <span className="font-bold text-slate-800">Columns:</span> Item-Code, Item-Name, Short-Name (Optional), Item-Type, Class, Subject, Publisher, Board-Types, Price, Tax-% (Default 0), Stock-Qty
               </div>
               <div className="text-[11px] text-indigo-700 font-semibold">
-                Strict Validation: <strong>Item Type</strong>, <strong>Class ID</strong>, <strong>Subject</strong>, and <strong>Author / Publisher</strong> must match Master Data — if any value mismatches, upload will be blocked and a detailed error report will be displayed.
+                Auto-Master Sync (Case-Insensitive): Missing <strong>Item Type</strong>, <strong>Class</strong>, <strong>Subject</strong>, and <strong>Author / Publisher</strong> values are automatically created in Master Data (e.g. pen / PEN treated same).
               </div>
             </div>
 
